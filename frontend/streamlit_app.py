@@ -1,0 +1,452 @@
+"""DeepGuard AI - Streamlit Cyber-Forensics Web Application."""
+
+import json
+import os
+import tempfile
+import time
+from typing import Any, Dict, Optional
+import cv2
+import numpy as np
+import pandas as pd
+from PIL import Image
+import streamlit as st
+
+# Import DeepGuard AI core services
+from preprocessing.image import ImagePreprocessor
+from preprocessing.video import VideoPreprocessor
+from backend.services.image_service import ImageAnalysisService
+from backend.services.video_service import VideoAnalysisService
+from samples.sample_generator import (
+    generate_sample_authentic_image,
+    generate_sample_synthetic_image,
+    generate_sample_video,
+)
+
+# Page configuration
+st.set_page_config(
+    page_title="DeepGuard AI | Tri-View Deepfake Detection",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Custom Cyber-Forensics CSS
+st.markdown("""
+<style>
+    /* Dark cyber-forensics theme */
+    .stApp {
+        background-color: #0b0f19;
+        color: #e2e8f0;
+    }
+    
+    /* Neon glow headers */
+    .brand-title {
+        font-size: 2.4rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        background: linear-gradient(135deg, #00f2fe 0%, #4facfe 50%, #00e676 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.2rem;
+    }
+    
+    .brand-subtitle {
+        color: #94a3b8;
+        font-size: 1.05rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    /* Glassmorphic cards */
+    .forensic-card {
+        background: rgba(18, 24, 38, 0.75);
+        border: 1px solid rgba(79, 172, 254, 0.2);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 12px;
+        padding: 1.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .verdict-fake {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(185, 28, 28, 0.05) 100%);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        border-radius: 12px;
+        padding: 1.5rem;
+        text-align: center;
+    }
+
+    .verdict-real {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-radius: 12px;
+        padding: 1.5rem;
+        text-align: center;
+    }
+
+    .verdict-inconclusive {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.05) 100%);
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        border-radius: 12px;
+        padding: 1.5rem;
+        text-align: center;
+    }
+
+    .verdict-heading {
+        font-size: 2.2rem;
+        font-weight: 800;
+        margin-bottom: 0.3rem;
+    }
+
+    .verdict-sub {
+        font-size: 1.1rem;
+        color: #cbd5e1;
+    }
+
+    .stream-pill {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-right: 0.5rem;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+@st.cache_resource
+def get_services():
+    """Cache service instances to avoid reloading models on each rerun."""
+    return ImageAnalysisService(), VideoAnalysisService()
+
+
+image_service, video_service = get_services()
+
+# App Header
+col_header, col_status = st.columns([3, 1])
+with col_header:
+    st.markdown('<div class="brand-title">🛡️ DeepGuard AI</div>', unsafe_allow_html=True)
+    st.markdown('<div class="brand-subtitle">AI-Powered Deepfake Detection Platform • Tri-View Evidence Fusion (Spatial + Temporal + Frequency)</div>', unsafe_allow_html=True)
+
+with col_status:
+    st.markdown("""
+    <div style="text-align: right; padding-top: 10px;">
+        <span style="background: rgba(0, 230, 118, 0.15); color: #00e676; border: 1px solid #00e676; padding: 4px 10px; border-radius: 16px; font-size: 0.8rem;">
+            ● Tri-View Engine Active
+        </span>
+    </div>
+    """, unsafe_allow_html=True)
+
+st.divider()
+
+# Sidebar: Controls & Presets
+with st.sidebar:
+    st.markdown("### 🎛️ Media Control Center")
+    st.caption("Upload images/videos or load seminar test fixtures:")
+
+    preset_choice = st.radio(
+        "Choose Source:",
+        ["Upload File", "Preset: Authentic Portrait", "Preset: Synthetic Deepfake", "Preset: Manipulated Video"],
+        index=0,
+    )
+
+    st.markdown("---")
+    st.markdown("### 🔬 Detection Parameters")
+    st.caption("Calibrated Fusion Weights (PRD Sec. 12)")
+    w_spatial = st.slider("Spatial Weight", 0.0, 1.0, 0.40, 0.05)
+    w_temporal = st.slider("Temporal Weight (Video)", 0.0, 1.0, 0.35, 0.05)
+    w_frequency = st.slider("Frequency Weight", 0.0, 1.0, 0.25, 0.05)
+
+    st.markdown("---")
+    st.markdown("### 📌 Academic Seminar Info")
+    st.markdown("""
+    **Core Innovation:**  
+    Tri-View Evidence Fusion + Explainable Heatmaps + Perturbation Stability Testing.  
+    **Principle:**  
+    Returns *"Possibly Fake — 87% confidence"* with evidence, not misleading absolutes.
+    """)
+
+# Media Acquisition
+target_file_path: Optional[str] = None
+media_type: str = "image"
+is_temp_file = False
+
+if preset_choice == "Upload File":
+    uploaded_file = st.file_uploader(
+        "Upload image or video for deepfake analysis:",
+        type=["jpg", "jpeg", "png", "webp", "mp4", "mov", "avi", "mkv"],
+        help="Supported formats: JPG, PNG, WEBP, MP4, MOV, AVI, MKV",
+    )
+    if uploaded_file is not None:
+        file_ext = os.path.splitext(uploaded_file.name)[1].lower()
+        media_type = "video" if file_ext in [".mp4", ".mov", ".avi", ".mkv"] else "image"
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp:
+            tmp.write(uploaded_file.read())
+            target_file_path = tmp.name
+            is_temp_file = True
+
+elif preset_choice == "Preset: Authentic Portrait":
+    target_file_path = generate_sample_authentic_image()
+    media_type = "image"
+    st.info("Loaded authentic portrait test fixture (natural skin grain & continuous 1/f spectral slope).")
+
+elif preset_choice == "Preset: Synthetic Deepfake":
+    target_file_path = generate_sample_synthetic_image()
+    media_type = "image"
+    st.warning("Loaded synthetic deepfake test fixture (boundary seams, plastic skin & frequency grid spikes).")
+
+elif preset_choice == "Preset: Manipulated Video":
+    target_file_path = generate_sample_video()
+    media_type = "video"
+    st.warning("Loaded multi-frame video fixture (intermittent inter-frame motion jitter on frames 14-18).")
+
+# Main Execution Flow
+if target_file_path and os.path.exists(target_file_path):
+    col_preview, col_action = st.columns([1, 2])
+
+    with col_preview:
+        st.markdown("#### Input Media Preview")
+        if media_type == "image":
+            preview_img = Image.open(target_file_path)
+            st.image(preview_img, caption="Input Media", use_container_width=True)
+        else:
+            st.video(target_file_path)
+
+    with col_action:
+        st.markdown("#### Forensic Inspection Trigger")
+        st.write(f"**Target File:** `{os.path.basename(target_file_path)}`")
+        st.write(f"**Detected Type:** `{media_type.upper()}`")
+        analyze_btn = st.button("🚀 Run DeepGuard Tri-View Forensics", type="primary", use_container_width=True)
+
+    if analyze_btn:
+        progress_bar = st.progress(0)
+        status_text = st.empty()
+
+        def update_ui_progress(pct: int, msg: str):
+            progress_bar.progress(pct)
+            status_text.markdown(f"**Step {pct}%:** {msg}")
+
+        try:
+            start_time = time.time()
+            if media_type == "image":
+                update_ui_progress(10, "Validating image integrity and color channels...")
+                image_rgb = ImagePreprocessor.load_image_rgb(target_file_path)
+                update_ui_progress(30, "Detecting face and standardizing alignment (224x224)...")
+                time.sleep(0.1)
+                update_ui_progress(50, "Executing Spatial stream (boundary seam & texture analysis)...")
+                time.sleep(0.1)
+                update_ui_progress(70, "Executing Frequency stream (2D FFT power spectrum & radial decay)...")
+                time.sleep(0.1)
+                update_ui_progress(85, "Synthesizing Tri-View Feature Fusion...")
+                results = image_service.analyze_image(
+                    image_rgb=image_rgb,
+                    job_id="demo_img",
+                    media_name=os.path.basename(target_file_path),
+                )
+                update_ui_progress(100, "Analysis complete!")
+            else:
+                results = video_service.analyze_video(
+                    video_path=target_file_path,
+                    job_id="demo_vid",
+                    progress_callback=update_ui_progress,
+                )
+
+            elapsed = round(time.time() - start_time, 2)
+            progress_bar.empty()
+            status_text.empty()
+
+            st.success(f"Forensic analysis completed in {elapsed}s.")
+
+            # -------------------------------------------------------------
+            # 1. Executive Verdict Banner
+            # -------------------------------------------------------------
+            pred = results["prediction"]
+            conf_str = results["confidence_percentage"]
+            label = results["label"]
+
+            if label == "fake":
+                card_class = "verdict-fake"
+                color_hex = "#ef4444"
+                icon = "⚠️"
+            elif label == "real":
+                card_class = "verdict-real"
+                color_hex = "#10b981"
+                icon = "✅"
+            else:
+                card_class = "verdict-inconclusive"
+                color_hex = "#f59e0b"
+                icon = "❓"
+
+            st.markdown(f"""
+            <div class="{card_class}">
+                <div class="verdict-heading" style="color: {color_hex};">
+                    {icon} {pred.upper()}
+                </div>
+                <div class="verdict-sub">
+                    Model Confidence: <strong>{conf_str}</strong> • Calibrated Tri-View Evidence
+                </div>
+                <p style="margin-top: 10px; font-size: 0.95rem; color: #94a3b8;">
+                    {results['summary_explanation']}
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.write("")
+
+            # -------------------------------------------------------------
+            # 2. Tri-View Stream Breakdown Cards
+            # -------------------------------------------------------------
+            st.markdown("### 🔬 Tri-View Forensic Stream Breakdown")
+            c1, c2, c3 = st.columns(3)
+
+            analysis = results["analysis"]
+            spatial_pct = int(analysis["spatial"] * 100)
+            freq_pct = int(analysis["frequency"] * 100)
+            temporal_pct = int(analysis["temporal"] * 100) if analysis["temporal"] is not None else None
+
+            with c1:
+                st.markdown("""
+                <div class="forensic-card">
+                    <h4>🔍 Spatial Stream</h4>
+                    <p style="color: #94a3b8; font-size: 0.85rem;">Boundary seams, texture irregularity, facial blending.</p>
+                </div>
+                """, unsafe_allow_html=True)
+                st.metric("Spatial Anomaly Score", f"{spatial_pct}%")
+                st.progress(spatial_pct / 100.0)
+
+            with c2:
+                st.markdown("""
+                <div class="forensic-card">
+                    <h4>⚡ Frequency Stream (FFT)</h4>
+                    <p style="color: #94a3b8; font-size: 0.85rem;">2D Fourier spectrum, radial power decay, synthetic grid.</p>
+                </div>
+                """, unsafe_allow_html=True)
+                st.metric("Frequency Anomaly Score", f"{freq_pct}%")
+                st.progress(freq_pct / 100.0)
+
+            with c3:
+                st.markdown("""
+                <div class="forensic-card">
+                    <h4>⏱️ Temporal Stream</h4>
+                    <p style="color: #94a3b8; font-size: 0.85rem;">Inter-frame optical flow, motion jitter, identity drift.</p>
+                </div>
+                """, unsafe_allow_html=True)
+                if temporal_pct is not None:
+                    st.metric("Temporal Inconsistency", f"{temporal_pct}%")
+                    st.progress(temporal_pct / 100.0)
+                else:
+                    st.metric("Temporal Inconsistency", "N/A (Still Image)")
+                    st.caption("Temporal modeling activates on multi-frame video inputs.")
+
+            # -------------------------------------------------------------
+            # 3. Visual Explainability & Evidence Inspector
+            # -------------------------------------------------------------
+            st.markdown("### 🧭 Visual Explainability & Forensic Evidence")
+
+            tabs = st.tabs(["Visual Heatmap & FFT Spectrum", "Suspicious Timeline & Ranking", "Perturbation Stability Check", "Audit Findings"])
+
+            with tabs[0]:
+                if media_type == "image" and "vis_assets" in results:
+                    v_col1, v_col2, v_col3 = st.columns(3)
+                    with v_col1:
+                        st.markdown("**Face Detection & Boundary**")
+                        st.image(results["vis_assets"]["boxed_image"], caption="Standardized Alignment", use_container_width=True)
+                    with v_col2:
+                        st.markdown("**Spatial Anomaly Heatmap**")
+                        st.image(results["vis_assets"]["heatmap_crop"], caption="Jet Colormap Overlaid (Red = High Artifact)", use_container_width=True)
+                    with v_col3:
+                        st.markdown("**2D FFT Magnitude Spectrum**")
+                        st.image(results["vis_assets"]["magnitude_spectrum"], caption="Log-Power Frequency Spectrum (dB)", use_container_width=True)
+
+                    if "radial_profile" in results["vis_assets"]:
+                        st.markdown("##### Azimuthal Radial Power Spectrum (1D Profile)")
+                        st.line_chart(pd.DataFrame({"Radial Frequency Power (dB)": results["vis_assets"]["radial_profile"]}))
+
+                elif media_type == "video" and "vis_assets" in results:
+                    st.markdown("**Peak Suspicious Frame Heatmap**")
+                    if results["vis_assets"]["top_heatmap"] is not None:
+                        st.image(results["vis_assets"]["top_heatmap"], caption="Anomaly Heatmap on Peak Suspicious Frame", width=360)
+
+            with tabs[1]:
+                if media_type == "video":
+                    st.markdown("#### Frame-by-Frame Anomaly Timeline")
+                    timeline_df = pd.DataFrame(results["evidence"]["timeline"])
+                    if not timeline_df.empty:
+                        st.line_chart(
+                            timeline_df.set_index("timestamp_sec")[["composite_score", "spatial_score", "temporal_jitter", "frequency_score"]]
+                        )
+
+                    st.markdown("#### Top Suspicious Frames Ranking (PRD Sec. 37)")
+                    susp_frames = results["vis_assets"]["suspicious_frames_objs"]
+                    s_cols = st.columns(min(3, len(susp_frames)))
+                    for idx, sf in enumerate(susp_frames[:3]):
+                        with s_cols[idx]:
+                            st.markdown(f"**Rank #{sf.rank} — Frame #{sf.frame_index} (t={sf.timestamp_sec}s)**")
+                            if sf.heatmap_overlay is not None:
+                                st.image(sf.heatmap_overlay, caption=f"Anomaly: {round(sf.composite_score * 100, 1)}%", use_container_width=True)
+                            elif sf.face_crop is not None:
+                                st.image(sf.face_crop, caption=f"Score: {round(sf.composite_score * 100, 1)}%", use_container_width=True)
+                            st.caption(f"**Trigger:** {sf.reason}")
+                else:
+                    st.info("Video frame timeline and ranking activates when analyzing multi-frame video clips.")
+
+            with tabs[2]:
+                st.markdown("#### Perturbation Prediction Stability Verification (PRD Sec. 16)")
+                stability = results["stability"]
+                stat_col1, stat_col2 = st.columns([1, 2])
+
+                with stat_col1:
+                    status_str = stability["status"]
+                    if status_str == "STABLE":
+                        st.success(f"STATUS: {status_str}")
+                    elif status_str == "MODERATELY STABLE":
+                        st.warning(f"STATUS: {status_str}")
+                    else:
+                        st.error(f"STATUS: {status_str}")
+
+                    st.write(f"**Max Score Delta:** `{round(stability['max_delta'] * 100, 1)}%`")
+                    st.write(f"**Score Variance:** `{stability['score_variance']}`")
+
+                with stat_col2:
+                    st.info(f"**Forensic Note:** {stability['recommendation']}")
+
+                st.markdown("##### Multi-Scale Perturbation Breakdown")
+                var_df = pd.DataFrame(stability["variants"])
+                st.dataframe(var_df, use_container_width=True)
+
+            with tabs[3]:
+                st.markdown("#### Forensic Key Findings")
+                for finding in results["evidence"]["key_findings"]:
+                    st.markdown(f"- 📌 {finding}")
+
+            # -------------------------------------------------------------
+            # 4. Report Download
+            # -------------------------------------------------------------
+            st.divider()
+            st.markdown("### 📄 Export Forensic Audit Report")
+            clean_export = {k: v for k, v in results.items() if k != "vis_assets"}
+            report_str = json.dumps(clean_export, indent=2)
+
+            st.download_button(
+                label="📥 Download JSON Forensic Audit Report",
+                data=report_str,
+                file_name=f"DeepGuard_Audit_{results['job_id']}.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+
+        except Exception as e:
+            st.error(f"Analysis error: {str(e)}")
+            import traceback
+            st.code(traceback.format_exc())
+
+        finally:
+            if is_temp_file and target_file_path and os.path.exists(target_file_path):
+                try:
+                    os.remove(target_file_path)
+                except Exception:
+                    pass
+else:
+    st.info("👈 Please select a test preset from the sidebar or upload an image/video to begin.")

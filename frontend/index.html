@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepGuard AI — Tri-View Deepfake Forensics Platform</title>
+    <meta name="description" content="AI-Powered Deepfake Detection Platform featuring Tri-View Evidence Fusion (Spatial, Temporal, Frequency), Visual Heatmaps, and Prediction Stability Testing.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Background Animated Mesh Glow -->
+    <div class="mesh-glow mesh-1"></div>
+    <div class="mesh-glow mesh-2"></div>
+
+    <div class="app-container">
+        <!-- Navigation Header -->
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="brand-shield-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <circle cx="12" cy="11" r="3"/>
+                        <path d="m9 11 2 2 4-4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-name">DeepGuard <span class="accent-text">AI</span></h1>
+                    <p class="brand-tagline">Tri-View Forensic Deepfake Detection Platform</p>
+                </div>
+            </div>
+
+            <div class="header-status">
+                <div class="status-indicator">
+                    <span class="status-dot pulsing"></span>
+                    <span class="status-label">Tri-View Engines Active</span>
+                </div>
+                <div class="pipeline-tags">
+                    <span class="tag-pill">Spatial</span>
+                    <span class="tag-pill">Temporal</span>
+                    <span class="tag-pill">Frequency (FFT)</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Media Ingestion Section -->
+            <section class="section-card upload-section" id="uploadCard">
+                <div class="section-header">
+                    <div class="section-title-wrap">
+                        <span class="section-num">01</span>
+                        <div>
+                            <h2 class="section-title">Media Ingestion & Source Selection</h2>
+                            <p class="section-subtitle">Upload digital image/video media or test with calibrated seminar fixtures.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Seminar Presets Bar -->
+                <div class="presets-container">
+                    <span class="presets-label">Seminar Quick-Test Presets:</span>
+                    <div class="presets-buttons">
+                        <button type="button" class="preset-btn btn-authentic" id="presetAuthenticBtn">
+                            <span class="btn-dot dot-green"></span>
+                            Authentic Portrait
+                        </button>
+                        <button type="button" class="preset-btn btn-synthetic" id="presetSyntheticBtn">
+                            <span class="btn-dot dot-red"></span>
+                            Synthetic Face (Artifacts & FFT Spikes)
+                        </button>
+                        <button type="button" class="preset-btn btn-video" id="presetVideoBtn">
+                            <span class="btn-dot dot-cyan"></span>
+                            Manipulated Video (Motion Jitter)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dropzone Area -->
+                <div class="dropzone" id="dropzone">
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.mkv" class="file-input-hidden">
+                    <div class="dropzone-content" id="dropzoneEmpty">
+                        <div class="upload-icon-pulse">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                        </div>
+                        <h3 class="dropzone-title">Drag & Drop Media Here, or <span class="highlight-browse">Browse Files</span></h3>
+                        <p class="dropzone-formats">Supported Formats: JPG, JPEG, PNG, WEBP, MP4, MOV, AVI, MKV (Max 500MB)</p>
+                    </div>
+
+                    <!-- Client Preview State -->
+                    <div class="dropzone-preview hidden" id="dropzonePreview">
+                        <div class="preview-media-wrapper">
+                            <img id="imagePreview" class="media-thumb hidden" alt="Media Preview">
+                            <video id="videoPreview" class="media-thumb hidden" controls muted></video>
+                        </div>
+                        <div class="preview-details">
+                            <div class="preview-filename" id="previewFileName">filename.jpg</div>
+                            <div class="preview-meta" id="previewFileMeta">Image • 2.4 MB</div>
+                            <div class="preview-actions">
+                                <button type="button" class="btn-sm btn-outline" id="clearFileBtn">Change File</button>
+                                <button type="button" class="btn-primary-glow" id="startAnalyzeBtn">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polygon points="5 3 19 12 5 21 5 3"/>
+                                    </svg>
+                                    Execute Tri-View Analysis
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Holographic Radar Telemetry / Progress (Hidden until scanning) -->
+            <section class="section-card scanning-section hidden" id="scanningSection">
+                <div class="scanning-wrapper">
+                    <div class="radar-scanner">
+                        <div class="radar-circle circle-1"></div>
+                        <div class="radar-circle circle-2"></div>
+                        <div class="radar-circle circle-3"></div>
+                        <div class="radar-sweep"></div>
+                        <div class="radar-center-dot"></div>
+                    </div>
+
+                    <div class="telemetry-info">
+                        <div class="telemetry-badge">FORENSIC PIPELINE IN EXECUTION</div>
+                        <h3 class="telemetry-title" id="scanStepTitle">Extracting multi-domain features...</h3>
+                        <p class="telemetry-subtitle" id="scanStepSubtitle">Executing spatial gradient, temporal flow, and frequency Fourier pipelines.</p>
+
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="scanProgressBar" style="width: 15%;"></div>
+                        </div>
+                        <div class="telemetry-progress-text">
+                            <span id="scanPercentText">15%</span> Completed
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Forensic Results Dashboard (Hidden until result) -->
+            <section class="results-container hidden" id="resultsSection">
+                <!-- Executive Verdict Banner -->
+                <div class="verdict-banner" id="verdictBanner">
+                    <div class="verdict-glow-ambient" id="verdictAmbient"></div>
+                    <div class="verdict-content">
+                        <div class="verdict-header">
+                            <span class="verdict-badge-icon" id="verdictIcon">⚠️</span>
+                            <span class="verdict-tag" id="verdictTag">TRI-VIEW EVIDENCE FUSION</span>
+                        </div>
+                        <div class="verdict-classification" id="verdictClassification">POSSIBLY FAKE</div>
+                        <div class="verdict-metrics-sub">
+                            Model Confidence: <span class="confidence-val" id="verdictConfidence">87.4%</span>
+                            <span class="bullet-sep">•</span>
+                            Stability: <span class="stability-val" id="verdictStability">STABLE</span>
+                        </div>
+                        <p class="verdict-explanation" id="verdictExplanation">
+                            Model detects significant synthetic manipulation cues. Elevated scores across spatial boundaries and frequency spectrum indicate altered facial regions.
+                        </p>
+                        <div class="verdict-disclaimer">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                            Forensic Principle: Confidence score represents statistical model calibration across Tri-View feature domains, not absolute legal proof.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tri-View Stream Meters Grid -->
+                <div class="triview-meters-grid">
+                    <!-- Spatial Card -->
+                    <div class="meter-card">
+                        <div class="meter-header">
+                            <div class="meter-icon-box cyan-glow">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="M12 2a7 7 0 0 0 7 7"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4 class="meter-title">Spatial Domain</h4>
+                                <span class="meter-sub">Seams, texture & boundaries</span>
+                            </div>
+                            <span class="meter-weight-tag">Weight 40%</span>
+                        </div>
+                        <div class="meter-score-row">
+                            <span class="meter-pct" id="spatialScoreVal">89%</span>
+                            <span class="meter-risk-label" id="spatialRiskLabel">High Anomaly</span>
+                        </div>
+                        <div class="meter-bar-track">
+                            <div class="meter-bar-fill fill-cyan" id="spatialScoreBar" style="width: 89%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Temporal Card -->
+                    <div class="meter-card">
+                        <div class="meter-header">
+                            <div class="meter-icon-box purple-glow">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4 class="meter-title">Temporal Domain</h4>
+                                <span class="meter-sub">Flow acceleration & jitter</span>
+                            </div>
+                            <span class="meter-weight-tag">Weight 35%</span>
+                        </div>
+                        <div class="meter-score-row">
+                            <span class="meter-pct" id="temporalScoreVal">84%</span>
+                            <span class="meter-risk-label" id="temporalRiskLabel">High Jitter</span>
+                        </div>
+                        <div class="meter-bar-track">
+                            <div class="meter-bar-fill fill-purple" id="temporalScoreBar" style="width: 84%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Frequency Card -->
+                    <div class="meter-card">
+                        <div class="meter-header">
+                            <div class="meter-icon-box emerald-glow">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M2 12h5l3 7 4-14 3 7h5"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4 class="meter-title">Frequency Domain</h4>
+                                <span class="meter-sub">2D FFT & radial decay</span>
+                            </div>
+                            <span class="meter-weight-tag">Weight 25%</span>
+                        </div>
+                        <div class="meter-score-row">
+                            <span class="meter-pct" id="frequencyScoreVal">82%</span>
+                            <span class="meter-risk-label" id="frequencyRiskLabel">Spectral Grid</span>
+                        </div>
+                        <div class="meter-bar-track">
+                            <div class="meter-bar-fill fill-emerald" id="frequencyScoreBar" style="width: 82%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deep Forensic Evidence & Explainability Tabs -->
+                <div class="section-card tabs-card">
+                    <div class="tabs-nav">
+                        <button type="button" class="tab-btn active" data-tab="tabHeatmap">
+                            Visual Heatmaps & FFT
+                        </button>
+                        <button type="button" class="tab-btn" data-tab="tabTimeline" id="timelineTabBtn">
+                            Suspicious Frames & Timeline
+                        </button>
+                        <button type="button" class="tab-btn" data-tab="tabStability">
+                            Stability Verification
+                        </button>
+                        <button type="button" class="tab-btn" data-tab="tabFindings">
+                            Forensic Findings Audit
+                        </button>
+                    </div>
+
+                    <div class="tab-content-container">
+                        <!-- Tab 1: Visual Heatmap & FFT -->
+                        <div class="tab-pane active" id="tabHeatmap">
+                            <div class="evidence-grid">
+                                <div class="evidence-panel">
+                                    <div class="evidence-panel-header">
+                                        <h5>Face Alignment & Detection</h5>
+                                        <span class="badge-pill">ROI</span>
+                                    </div>
+                                    <div class="evidence-img-container">
+                                        <img id="visBoxedImage" class="evidence-img" alt="Standardized Face ROI">
+                                    </div>
+                                    <p class="evidence-caption">Face boundary detected and normalized to 224×224 margin alignment.</p>
+                                </div>
+
+                                <div class="evidence-panel">
+                                    <div class="evidence-panel-header">
+                                        <h5>Spatial Anomaly Heatmap</h5>
+                                        <span class="badge-pill red-pill">Jet Colormap</span>
+                                    </div>
+                                    <div class="evidence-img-container">
+                                        <img id="visHeatmapImage" class="evidence-img" alt="Spatial Anomaly Heatmap">
+                                    </div>
+                                    <p class="evidence-caption">Red/amber zones highlight boundary seam discrepancies and unnatural skin smoothing.</p>
+                                </div>
+
+                                <div class="evidence-panel">
+                                    <div class="evidence-panel-header">
+                                        <h5>2D FFT Magnitude Spectrum</h5>
+                                        <span class="badge-pill cyan-pill">Log dB</span>
+                                    </div>
+                                    <div class="evidence-img-container">
+                                        <img id="visSpectrumImage" class="evidence-img" alt="FFT Magnitude Spectrum">
+                                    </div>
+                                    <p class="evidence-caption">Centered 2D Fourier power spectrum revealing periodic synthetic upsampling grid spikes.</p>
+                                </div>
+                            </div>
+
+                            <!-- Radial Profile Canvas -->
+                            <div class="radial-chart-box">
+                                <h5 class="chart-title">Azimuthal Radial Power Spectrum (1D Frequency Decay Profile)</h5>
+                                <canvas id="radialChartCanvas" height="110"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Suspicious Frames Timeline -->
+                        <div class="tab-pane" id="tabTimeline">
+                            <div id="timelineContainer">
+                                <h5 class="chart-title">Inter-Frame Anomaly Timeline (Temporal Flow & Flickering Flux)</h5>
+                                <canvas id="timelineChartCanvas" height="120"></canvas>
+
+                                <h5 class="chart-title" style="margin-top: 2rem;">Top Suspicious Frames Gallery (Ranked by Peak Anomaly)</h5>
+                                <div class="suspicious-gallery" id="suspiciousGallery">
+                                    <!-- Rendered dynamically via JS -->
+                                </div>
+                            </div>
+                            <div id="noTimelineFallback" class="hidden text-center-note">
+                                <p>Timeline diagnostics are generated for multi-frame video media.</p>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Perturbation Stability Check -->
+                        <div class="tab-pane" id="tabStability">
+                            <div class="stability-header-row">
+                                <div class="stability-status-box" id="stabilityStatusBox">
+                                    <span class="stability-status-tag" id="stabilityStatusTag">STABLE</span>
+                                    <p class="stability-status-desc" id="stabilityDesc">Model prediction is resilient across transformations.</p>
+                                </div>
+                                <div class="stability-stats-box">
+                                    <div class="stat-mini">
+                                        <span class="stat-mini-label">Maximum Delta:</span>
+                                        <span class="stat-mini-val" id="stabilityMaxDelta">4.2%</span>
+                                    </div>
+                                    <div class="stat-mini">
+                                        <span class="stat-mini-label">Score Variance:</span>
+                                        <span class="stat-mini-val" id="stabilityVariance">0.0018</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h5 class="chart-title" style="margin-top: 1.5rem;">Multi-Scale Perturbation Inferences</h5>
+                            <div class="variants-grid" id="variantsGrid">
+                                <!-- Rendered dynamically via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Tab 4: Forensic Findings Audit -->
+                        <div class="tab-pane" id="tabFindings">
+                            <h5 class="chart-title">Consolidated Forensic Audit Findings</h5>
+                            <ul class="findings-list" id="findingsList">
+                                <!-- Rendered dynamically via JS -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Footer & Download Report -->
+                <div class="results-action-footer">
+                    <button type="button" class="btn-outline" id="reanalyzeBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/>
+                        </svg>
+                        Analyze Another Media
+                    </button>
+                    <button type="button" class="btn-primary-glow" id="downloadReportBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Download Forensic Audit Report (JSON)
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <footer class="app-footer">
+            <p>DeepGuard AI • Built for Academic Seminar Demonstration & Forensic MVP Deployment • Powered by Tri-View Evidence Fusion</p>
+        </footer>
+    </div>
+
+    <!-- Application Script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# DeepGuard AI - Requirements
+# Core framework
+fastapi>=0.110.0
+uvicorn>=0.28.0
+pydantic>=2.6.0
+python-multipart>=0.0.9
+
+# Numerical & ML
+numpy>=1.24.0
+scipy>=1.11.0
+scikit-learn>=1.4.0
+pillow>=10.0.0
+opencv-python>=4.9.0
+
+# Optional PyTorch for deep spatial / temporal models (CPU or CUDA)
+# torch
+# torchvision
+
+# Visualization & Frontend
+streamlit>=1.32.0
+reportlab>=4.1.0
+
+# Testing
+pytest>=8.0.0
+httpx>=0.27.0

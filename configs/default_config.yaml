@@ -1,0 +1,76 @@
+# DeepGuard AI - Master Configuration Specification
+# Author: Lead ML Engineer & Computer Vision Researcher
+
+project:
+  name: "DeepGuard AI"
+  version: "1.0.0"
+  description: "AI-Powered Deepfake Detection with Tri-View Evidence Fusion"
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_splits: "data/splits"
+  checkpoints: "checkpoints"
+  reports: "reports"
+  samples: "samples"
+
+preprocessing:
+  target_face_size: [224, 224]
+  face_margin: 0.20
+  video_target_fps: 2.5
+  video_min_frames: 6
+  video_max_frames: 30
+  fft_target_size: [256, 256]
+
+spatial_stream:
+  backbone: "efficientnet_b0"
+  embedding_dim: 128
+  boundary_margin_ratio: 0.20
+  weights:
+    boundary_discontinuity: 0.35
+    texture_irregularity: 0.30
+    chrominance_mismatch: 0.15
+    deep_cnn_logit: 0.20
+
+frequency_stream:
+  window_type: "hanning"
+  azimuthal_bins: 128
+  weights:
+    spectral_slope_anomaly: 0.45
+    grid_artifact_spikes: 0.35
+    high_low_energy_ratio: 0.20
+
+temporal_stream:
+  flow_algorithm: "farneback"
+  pyr_scale: 0.5
+  levels: 3
+  winsize: 15
+  iterations: 3
+  poly_n: 5
+  poly_sigma: 1.2
+  weights:
+    optical_flow_jitter: 0.60
+    embedding_drift: 0.40
+
+fusion_engine:
+  # Prototype default weights (to be calibrated on validation split)
+  video_weights:
+    spatial: 0.40
+    temporal: 0.35
+    frequency: 0.25
+  image_weights:
+    spatial: 0.60
+    temporal: 0.00
+    frequency: 0.40
+  thresholds:
+    fake_threshold: 0.55
+    real_threshold: 0.42
+
+stability_testing:
+  resize_scale: 0.60
+  jpeg_quality: 50
+  gaussian_blur_ksize: [5, 5]
+  gaussian_noise_std: 10.0
+  thresholds:
+    stable_max_delta: 0.12
+    unstable_max_delta: 0.22
