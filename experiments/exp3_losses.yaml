@@ -1,0 +1,28 @@
+# Experiment 3: Loss Function Optimization for Hard Boundary Examples
+# Status: FRAMEWORK READY — NOT RUN (Awaiting labeled dataset ingestion)
+
+experiment:
+  id: "EXP-03-LOSSES"
+  name: "Loss Function Optimization"
+  objective: "Evaluate focal loss vs standard binary cross-entropy on hard negative face samples."
+
+loss_functions:
+  - name: "binary_cross_entropy"
+    type: "BCEWithLogitsLoss"
+    parameters: {}
+
+  - name: "weighted_cross_entropy"
+    type: "BCEWithLogitsLoss"
+    parameters:
+      pos_weight: 1.25  # Prioritizing low false-alarm on authentic media
+
+  - name: "focal_loss"
+    type: "FocalLoss"
+    parameters:
+      alpha: 0.25
+      gamma: 2.0
+
+evaluation_focus:
+  - "false_positive_rate_on_real_photos"
+  - "false_negative_rate_on_subtle_fakes"
+  - "validation_loss_convergence"

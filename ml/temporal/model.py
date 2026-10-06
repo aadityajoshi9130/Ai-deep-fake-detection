@@ -77,7 +77,9 @@ class TemporalConsistencyModel:
                 for i in range(1, len(flow_magnitudes))
             ]
             mean_accel = float(np.mean(accel_deltas))
-            overall_jitter = float(np.clip(mean_accel * 0.8, 0.05, 0.95))
+            mean_flow_mag = float(np.mean([np.mean(m) for m in flow_magnitudes]))
+            norm_jerk = mean_accel / (mean_flow_mag + 0.6)
+            overall_jitter = float(np.clip(norm_jerk * 0.85, 0.05, 0.95))
         else:
             overall_jitter = frame_jitters[0] if frame_jitters else 0.10
 

@@ -1,0 +1,27 @@
+# Experiment 5: Post-Hoc Probability Calibration and ECE Optimization
+# Status: FRAMEWORK READY — NOT RUN (Awaiting labeled dataset ingestion)
+
+experiment:
+  id: "EXP-05-CALIBRATION"
+  name: "Probability Calibration & Uncertainty Assessment"
+  objective: "Minimize Expected Calibration Error (ECE) via temperature scaling on validation set."
+
+methods:
+  - name: "uncalibrated_baseline"
+    type: "raw_sigmoid"
+    temperature: 1.0
+
+  - name: "temperature_scaling"
+    type: "temperature_scaler"
+    optimization: "L-BFGS"
+    target_metric: "negative_log_likelihood"
+
+  - name: "isotonic_regression"
+    type: "isotonic"
+    non_parametric: true
+
+evaluation_metrics:
+  - "expected_calibration_error"
+  - "maximum_calibration_error"
+  - "brier_score"
+  - "reliability_diagram"

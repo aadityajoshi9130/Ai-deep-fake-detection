@@ -30,6 +30,13 @@ class ImagePreprocessor:
         if size > MAX_IMAGE_SIZE_BYTES:
             return False, f"File exceeds maximum size of 50MB ({size / (1024*1024):.1f}MB)."
 
+        # Verify image header and integrity (fast verify check)
+        try:
+            with Image.open(file_path) as img:
+                img.verify()
+        except Exception as e:
+            return False, f"The uploaded image file is corrupted or unreadable: {e}"
+
         return True, "Valid"
 
     @staticmethod

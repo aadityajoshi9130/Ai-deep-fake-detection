@@ -1,0 +1,29 @@
+# Experiment 2: Multi-Domain Evidence Stream Ablation Study
+# Status: FRAMEWORK READY — NOT RUN (Awaiting labeled dataset ingestion)
+
+experiment:
+  id: "EXP-02-STREAM-ABLATION"
+  name: "Multi-Domain Forensic Stream Ablation"
+  objective: "Quantify whether frequency and temporal domains provide complementary detection signal over RGB-only."
+
+configurations:
+  - name: "spatial_only"
+    streams: ["spatial"]
+    weights: {"spatial": 1.0}
+
+  - name: "frequency_only"
+    streams: ["frequency"]
+    weights: {"frequency": 1.0}
+
+  - name: "spatial_plus_frequency"
+    streams: ["spatial", "frequency"]
+    weights: {"spatial": 0.60, "frequency": 0.40}
+
+  - name: "tri_view_fusion"
+    streams: ["spatial", "frequency", "temporal"]
+    weights: {"spatial": 0.40, "temporal": 0.35, "frequency": 0.25}
+
+evaluation_focus:
+  - "cross_dataset_f1"
+  - "resilience_to_jpeg_recompression"
+  - "subtle_face_swap_detection_rate"

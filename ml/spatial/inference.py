@@ -1,11 +1,13 @@
 """Spatial stream inference detector with activation map generation."""
 
+from pathlib import Path
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 import cv2
 import numpy as np
 import torch
 from .model import SpatialCNNBackbone, SpatialFeatureExtractor
+from src.models.resnet_detector import ResNet18Detector
 from preprocessing.frames import FrameUtils
 
 
@@ -22,13 +24,41 @@ class SpatialResult:
 
 
 class SpatialDetector:
-    """Spatial domain inference detector combining forensic cues and CNN representations."""
+    """Spatial domain inference detector combining forensic cues and calibrated ResNet-18 representations."""
 
-    def __init__(self, device: Optional[str] = None):
+    def __init__(self, device: Optional[str] = None, checkpoint_path: Optional[str] = None):
         self.device = torch.device(device if device else ("cuda" if torch.cuda.is_available() else "cpu"))
-        self.backbone = SpatialCNNBackbone().to(self.device)
-        self.backbone.eval()
         self.extractor = SpatialFeatureExtractor()
+        self.temperature = 1.4098
+
+        # 1. Resolve checkpoint path
+        resolved_ckpt = None
+        candidates = [
+            checkpoint_path,
+            Path(__file__).resolve().parent.parent.parent / "checkpoints" / "resnet18_calibrated.pth",
+            Path("checkpoints/resnet18_calibrated.pth"),
+            Path(__file__).resolve().parent.parent.parent / "checkpoints" / "best_model.pth",
+            Path("checkpoints/best_model.pth"),
+        ]
+        for c in candidates:
+            if c and Path(c).exists():
+                resolved_ckpt = str(c)
+                break
+
+        # 2. Instantiate ResNet-18 backbone
+        try:
+            self.backbone = ResNet18Detector(pretrained=(resolved_ckpt is None), embedding_dim=128, num_classes=1)
+            if resolved_ckpt:
+                ckpt_data = torch.load(resolved_ckpt, map_location=self.device)
+                state_dict = ckpt_data.get("model_state_dict", ckpt_data)
+                self.backbone.load_state_dict(state_dict)
+                self.temperature = float(ckpt_data.get("temperature", 1.4098))
+        except Exception:
+            # Fallback to SpatialCNNBackbone if weights are unavailable
+            self.backbone = SpatialCNNBackbone()
+
+        self.backbone = self.backbone.to(self.device)
+        self.backbone.eval()
 
     def analyze_crop(self, face_crop: np.ndarray) -> SpatialResult:
         """Analyze a standardized RGB face crop."""
@@ -52,8 +82,9 @@ class SpatialDetector:
         tensor = FrameUtils.to_normalized_tensor(face_crop, target_size=(224, 224)).to(self.device)
 
         with torch.no_grad():
-            logits, embedding, feat_map = self.backbone(tensor)
-            deep_prob = torch.sigmoid(logits).item()
+            logits, _, feat_map = self.backbone(tensor)
+            scaled_logits = logits.view(-1) / self.temperature
+            deep_prob = torch.sigmoid(scaled_logits).item()
 
             # Generate activation map from deep feature maps (mean along channels)
             act_map = torch.mean(feat_map[0], dim=0).cpu().numpy()
@@ -76,16 +107,16 @@ class SpatialDetector:
         # 3. Fuse spatial cues
         # Calibrated weighted combination of classical and deep cues
         fused_spatial = (
-            0.35 * boundary_score +
-            0.30 * texture_score +
-            0.15 * chroma_score +
-            0.20 * deep_prob
+            0.65 * deep_prob +
+            0.15 * boundary_score +
+            0.10 * texture_score +
+            0.10 * chroma_score
         )
         fused_spatial = float(np.clip(fused_spatial, 0.02, 0.98))
 
-        if fused_spatial > 0.65:
+        if fused_spatial > 0.62:
             verdict = "High Spatial Inconsistency (Boundary Seams / Texture Anomaly)"
-        elif fused_spatial > 0.45:
+        elif fused_spatial > 0.38:
             verdict = "Subtle Spatial Artifacts Detected"
         else:
             verdict = "Natural Facial Geometry & Texture"

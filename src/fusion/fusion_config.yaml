@@ -1,0 +1,28 @@
+# DeepGuard AI - Tri-View Evidence Fusion Configuration
+# NOTE: The weights below are PROTOTYPE FUSION WEIGHTS.
+# They are heuristic engineering defaults and are NOT scientifically validated weights.
+# Calibrated weights will be optimized on the validation split once supervised training begins.
+
+fusion:
+  weights_status: "PROTOTYPE FUSION WEIGHTS"
+  
+  image_weights:
+    spatial: 0.60
+    frequency: 0.40
+    temporal: 0.00
+    
+  video_weights:
+    spatial: 0.40
+    temporal: 0.35
+    frequency: 0.25
+
+  thresholds:
+    # Heuristic prototype boundaries
+    authentic_max: 0.42       # Score <= 0.42 -> AUTHENTIC
+    non_authentic_min: 0.55   # Score >= 0.55 -> NON-AUTHENTIC
+    # Range (0.42, 0.55) -> INCONCLUSIVE
+    
+  calibration:
+    is_calibrated: false
+    temperature: 1.0
+    status: "uncalibrated_heuristic"

@@ -3,387 +3,820 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DeepGuard AI — Tri-View Deepfake Forensics Platform</title>
-    <meta name="description" content="AI-Powered Deepfake Detection Platform featuring Tri-View Evidence Fusion (Spatial, Temporal, Frequency), Visual Heatmaps, and Prediction Stability Testing.">
-    <!-- Google Fonts -->
+    <title>DeepGuard AI: Deepfake Detection for Images & Videos</title>
+    <meta name="description" content="Check whether an image or video may have been manipulated. DeepGuard AI inspects visual boundaries, facial movement dynamics, and Fourier frequency patterns.">
+    <link rel="canonical" href="/">
+    
+    <!-- Open Graph Metadata -->
+    <meta property="og:title" content="DeepGuard AI: Deepfake Detection for Images & Videos">
+    <meta property="og:description" content="Check whether an image or video may have been manipulated using Tri-View Evidence Fusion.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="./">
+    <meta property="og:image" content="og-preview.png">
+    <meta property="og:site_name" content="DeepGuard AI">
+
+    <!-- Twitter / X Preview Metadata -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="DeepGuard AI: Deepfake Detection">
+    <meta name="twitter:description" content="Check whether an image or video may have been manipulated.">
+    <meta name="twitter:image" content="og-preview.png">
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Background Animated Mesh Glow -->
-    <div class="mesh-glow mesh-1"></div>
-    <div class="mesh-glow mesh-2"></div>
 
-    <div class="app-container">
-        <!-- Navigation Header -->
-        <header class="app-header">
-            <div class="header-brand">
-                <div class="brand-shield-icon">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <!-- ================================================================= -->
+    <!-- TOP NAVIGATION BAR -->
+    <!-- ================================================================= -->
+    <header class="top-nav">
+        <div class="top-nav-inner">
+            <!-- Brand Logo -->
+            <a href="#" class="nav-brand" id="navBrandLogo" aria-label="DeepGuard AI Home">
+                <div class="brand-icon-wrap" aria-hidden="true">
+                    <!-- Protective Frame & Shield Vector Icon -->
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                        <circle cx="12" cy="11" r="3"/>
-                        <path d="m9 11 2 2 4-4"/>
+                        <polyline points="9 12 11 14 15 10"/>
                     </svg>
                 </div>
-                <div>
-                    <h1 class="brand-name">DeepGuard <span class="accent-text">AI</span></h1>
-                    <p class="brand-tagline">Tri-View Forensic Deepfake Detection Platform</p>
+                <div class="brand-text-wrap">
+                    <span class="brand-name">DeepGuard AI</span>
+                    <span class="brand-tag">Forensics</span>
                 </div>
+            </a>
+
+            <!-- Nav Links -->
+            <nav class="nav-links" aria-label="Primary Navigation">
+                <button type="button" class="nav-link-btn active" id="navAnalyze">Analyze</button>
+                <button type="button" class="nav-link-btn" id="navHowItWorks">How It Works</button>
+                <button type="button" class="nav-link-btn" id="navAbout">About</button>
+            </nav>
+
+            <!-- Nav Actions -->
+            <div class="nav-actions">
+                <button type="button" class="btn-nav-history" id="navHistoryBtn" aria-label="View previous analyses">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span>History</span>
+                    <span class="nav-badge-count" id="navHistoryCount">0</span>
+                </button>
+                <button type="button" class="btn-primary btn-sm" id="navStartNewBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>Start New Analysis</span>
+                </button>
             </div>
+        </div>
+    </header>
 
-            <div class="header-status">
-                <div class="status-indicator">
-                    <span class="status-dot pulsing"></span>
-                    <span class="status-label">Tri-View Engines Active</span>
-                </div>
-                <div class="pipeline-tags">
-                    <span class="tag-pill">Spatial</span>
-                    <span class="tag-pill">Temporal</span>
-                    <span class="tag-pill">Frequency (FFT)</span>
-                </div>
-            </div>
-        </header>
+    <!-- ================================================================= -->
+    <!-- MAIN WORKSPACE -->
+    <!-- ================================================================= -->
+    <main class="app-container" id="mainWorkspace">
 
-        <!-- Main Content Area -->
-        <main class="main-content">
-            <!-- Media Ingestion Section -->
-            <section class="section-card upload-section" id="uploadCard">
-                <div class="section-header">
-                    <div class="section-title-wrap">
-                        <span class="section-num">01</span>
-                        <div>
-                            <h2 class="section-title">Media Ingestion & Source Selection</h2>
-                            <p class="section-subtitle">Upload digital image/video media or test with calibrated seminar fixtures.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Seminar Presets Bar -->
-                <div class="presets-container">
-                    <span class="presets-label">Seminar Quick-Test Presets:</span>
-                    <div class="presets-buttons">
-                        <button type="button" class="preset-btn btn-authentic" id="presetAuthenticBtn">
-                            <span class="btn-dot dot-green"></span>
-                            Authentic Portrait
-                        </button>
-                        <button type="button" class="preset-btn btn-synthetic" id="presetSyntheticBtn">
-                            <span class="btn-dot dot-red"></span>
-                            Synthetic Face (Artifacts & FFT Spikes)
-                        </button>
-                        <button type="button" class="preset-btn btn-video" id="presetVideoBtn">
-                            <span class="btn-dot dot-cyan"></span>
-                            Manipulated Video (Motion Jitter)
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Dropzone Area -->
-                <div class="dropzone" id="dropzone">
-                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.mkv" class="file-input-hidden">
-                    <div class="dropzone-content" id="dropzoneEmpty">
-                        <div class="upload-icon-pulse">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                <polyline points="17 8 12 3 7 8"/>
-                                <line x1="12" y1="3" x2="12" y2="15"/>
-                            </svg>
-                        </div>
-                        <h3 class="dropzone-title">Drag & Drop Media Here, or <span class="highlight-browse">Browse Files</span></h3>
-                        <p class="dropzone-formats">Supported Formats: JPG, JPEG, PNG, WEBP, MP4, MOV, AVI, MKV (Max 500MB)</p>
-                    </div>
-
-                    <!-- Client Preview State -->
-                    <div class="dropzone-preview hidden" id="dropzonePreview">
-                        <div class="preview-media-wrapper">
-                            <img id="imagePreview" class="media-thumb hidden" alt="Media Preview">
-                            <video id="videoPreview" class="media-thumb hidden" controls muted></video>
-                        </div>
-                        <div class="preview-details">
-                            <div class="preview-filename" id="previewFileName">filename.jpg</div>
-                            <div class="preview-meta" id="previewFileMeta">Image • 2.4 MB</div>
-                            <div class="preview-actions">
-                                <button type="button" class="btn-sm btn-outline" id="clearFileBtn">Change File</button>
-                                <button type="button" class="btn-primary-glow" id="startAnalyzeBtn">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polygon points="5 3 19 12 5 21 5 3"/>
-                                    </svg>
-                                    Execute Tri-View Analysis
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Holographic Radar Telemetry / Progress (Hidden until scanning) -->
-            <section class="section-card scanning-section hidden" id="scanningSection">
-                <div class="scanning-wrapper">
-                    <div class="radar-scanner">
-                        <div class="radar-circle circle-1"></div>
-                        <div class="radar-circle circle-2"></div>
-                        <div class="radar-circle circle-3"></div>
-                        <div class="radar-sweep"></div>
-                        <div class="radar-center-dot"></div>
-                    </div>
-
-                    <div class="telemetry-info">
-                        <div class="telemetry-badge">FORENSIC PIPELINE IN EXECUTION</div>
-                        <h3 class="telemetry-title" id="scanStepTitle">Extracting multi-domain features...</h3>
-                        <p class="telemetry-subtitle" id="scanStepSubtitle">Executing spatial gradient, temporal flow, and frequency Fourier pipelines.</p>
-
-                        <div class="progress-bar-container">
-                            <div class="progress-bar-fill" id="scanProgressBar" style="width: 15%;"></div>
-                        </div>
-                        <div class="telemetry-progress-text">
-                            <span id="scanPercentText">15%</span> Completed
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Forensic Results Dashboard (Hidden until result) -->
-            <section class="results-container hidden" id="resultsSection">
-                <!-- Executive Verdict Banner -->
-                <div class="verdict-banner" id="verdictBanner">
-                    <div class="verdict-glow-ambient" id="verdictAmbient"></div>
-                    <div class="verdict-content">
-                        <div class="verdict-header">
-                            <span class="verdict-badge-icon" id="verdictIcon">⚠️</span>
-                            <span class="verdict-tag" id="verdictTag">TRI-VIEW EVIDENCE FUSION</span>
-                        </div>
-                        <div class="verdict-classification" id="verdictClassification">POSSIBLY FAKE</div>
-                        <div class="verdict-metrics-sub">
-                            Model Confidence: <span class="confidence-val" id="verdictConfidence">87.4%</span>
-                            <span class="bullet-sep">•</span>
-                            Stability: <span class="stability-val" id="verdictStability">STABLE</span>
-                        </div>
-                        <p class="verdict-explanation" id="verdictExplanation">
-                            Model detects significant synthetic manipulation cues. Elevated scores across spatial boundaries and frequency spectrum indicate altered facial regions.
-                        </p>
-                        <div class="verdict-disclaimer">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-                            </svg>
-                            Forensic Principle: Confidence score represents statistical model calibration across Tri-View feature domains, not absolute legal proof.
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tri-View Stream Meters Grid -->
-                <div class="triview-meters-grid">
-                    <!-- Spatial Card -->
-                    <div class="meter-card">
-                        <div class="meter-header">
-                            <div class="meter-icon-box cyan-glow">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <circle cx="12" cy="12" r="10"/>
-                                    <path d="M12 2a7 7 0 0 0 7 7"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 class="meter-title">Spatial Domain</h4>
-                                <span class="meter-sub">Seams, texture & boundaries</span>
-                            </div>
-                            <span class="meter-weight-tag">Weight 40%</span>
-                        </div>
-                        <div class="meter-score-row">
-                            <span class="meter-pct" id="spatialScoreVal">89%</span>
-                            <span class="meter-risk-label" id="spatialRiskLabel">High Anomaly</span>
-                        </div>
-                        <div class="meter-bar-track">
-                            <div class="meter-bar-fill fill-cyan" id="spatialScoreBar" style="width: 89%;"></div>
-                        </div>
-                    </div>
-
-                    <!-- Temporal Card -->
-                    <div class="meter-card">
-                        <div class="meter-header">
-                            <div class="meter-icon-box purple-glow">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <circle cx="12" cy="12" r="10"/>
-                                    <polyline points="12 6 12 12 16 14"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 class="meter-title">Temporal Domain</h4>
-                                <span class="meter-sub">Flow acceleration & jitter</span>
-                            </div>
-                            <span class="meter-weight-tag">Weight 35%</span>
-                        </div>
-                        <div class="meter-score-row">
-                            <span class="meter-pct" id="temporalScoreVal">84%</span>
-                            <span class="meter-risk-label" id="temporalRiskLabel">High Jitter</span>
-                        </div>
-                        <div class="meter-bar-track">
-                            <div class="meter-bar-fill fill-purple" id="temporalScoreBar" style="width: 84%;"></div>
-                        </div>
-                    </div>
-
-                    <!-- Frequency Card -->
-                    <div class="meter-card">
-                        <div class="meter-header">
-                            <div class="meter-icon-box emerald-glow">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M2 12h5l3 7 4-14 3 7h5"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 class="meter-title">Frequency Domain</h4>
-                                <span class="meter-sub">2D FFT & radial decay</span>
-                            </div>
-                            <span class="meter-weight-tag">Weight 25%</span>
-                        </div>
-                        <div class="meter-score-row">
-                            <span class="meter-pct" id="frequencyScoreVal">82%</span>
-                            <span class="meter-risk-label" id="frequencyRiskLabel">Spectral Grid</span>
-                        </div>
-                        <div class="meter-bar-track">
-                            <div class="meter-bar-fill fill-emerald" id="frequencyScoreBar" style="width: 82%;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Deep Forensic Evidence & Explainability Tabs -->
-                <div class="section-card tabs-card">
-                    <div class="tabs-nav">
-                        <button type="button" class="tab-btn active" data-tab="tabHeatmap">
-                            Visual Heatmaps & FFT
-                        </button>
-                        <button type="button" class="tab-btn" data-tab="tabTimeline" id="timelineTabBtn">
-                            Suspicious Frames & Timeline
-                        </button>
-                        <button type="button" class="tab-btn" data-tab="tabStability">
-                            Stability Verification
-                        </button>
-                        <button type="button" class="tab-btn" data-tab="tabFindings">
-                            Forensic Findings Audit
-                        </button>
-                    </div>
-
-                    <div class="tab-content-container">
-                        <!-- Tab 1: Visual Heatmap & FFT -->
-                        <div class="tab-pane active" id="tabHeatmap">
-                            <div class="evidence-grid">
-                                <div class="evidence-panel">
-                                    <div class="evidence-panel-header">
-                                        <h5>Face Alignment & Detection</h5>
-                                        <span class="badge-pill">ROI</span>
-                                    </div>
-                                    <div class="evidence-img-container">
-                                        <img id="visBoxedImage" class="evidence-img" alt="Standardized Face ROI">
-                                    </div>
-                                    <p class="evidence-caption">Face boundary detected and normalized to 224×224 margin alignment.</p>
-                                </div>
-
-                                <div class="evidence-panel">
-                                    <div class="evidence-panel-header">
-                                        <h5>Spatial Anomaly Heatmap</h5>
-                                        <span class="badge-pill red-pill">Jet Colormap</span>
-                                    </div>
-                                    <div class="evidence-img-container">
-                                        <img id="visHeatmapImage" class="evidence-img" alt="Spatial Anomaly Heatmap">
-                                    </div>
-                                    <p class="evidence-caption">Red/amber zones highlight boundary seam discrepancies and unnatural skin smoothing.</p>
-                                </div>
-
-                                <div class="evidence-panel">
-                                    <div class="evidence-panel-header">
-                                        <h5>2D FFT Magnitude Spectrum</h5>
-                                        <span class="badge-pill cyan-pill">Log dB</span>
-                                    </div>
-                                    <div class="evidence-img-container">
-                                        <img id="visSpectrumImage" class="evidence-img" alt="FFT Magnitude Spectrum">
-                                    </div>
-                                    <p class="evidence-caption">Centered 2D Fourier power spectrum revealing periodic synthetic upsampling grid spikes.</p>
-                                </div>
-                            </div>
-
-                            <!-- Radial Profile Canvas -->
-                            <div class="radial-chart-box">
-                                <h5 class="chart-title">Azimuthal Radial Power Spectrum (1D Frequency Decay Profile)</h5>
-                                <canvas id="radialChartCanvas" height="110"></canvas>
-                            </div>
-                        </div>
-
-                        <!-- Tab 2: Suspicious Frames Timeline -->
-                        <div class="tab-pane" id="tabTimeline">
-                            <div id="timelineContainer">
-                                <h5 class="chart-title">Inter-Frame Anomaly Timeline (Temporal Flow & Flickering Flux)</h5>
-                                <canvas id="timelineChartCanvas" height="120"></canvas>
-
-                                <h5 class="chart-title" style="margin-top: 2rem;">Top Suspicious Frames Gallery (Ranked by Peak Anomaly)</h5>
-                                <div class="suspicious-gallery" id="suspiciousGallery">
-                                    <!-- Rendered dynamically via JS -->
-                                </div>
-                            </div>
-                            <div id="noTimelineFallback" class="hidden text-center-note">
-                                <p>Timeline diagnostics are generated for multi-frame video media.</p>
-                            </div>
-                        </div>
-
-                        <!-- Tab 3: Perturbation Stability Check -->
-                        <div class="tab-pane" id="tabStability">
-                            <div class="stability-header-row">
-                                <div class="stability-status-box" id="stabilityStatusBox">
-                                    <span class="stability-status-tag" id="stabilityStatusTag">STABLE</span>
-                                    <p class="stability-status-desc" id="stabilityDesc">Model prediction is resilient across transformations.</p>
-                                </div>
-                                <div class="stability-stats-box">
-                                    <div class="stat-mini">
-                                        <span class="stat-mini-label">Maximum Delta:</span>
-                                        <span class="stat-mini-val" id="stabilityMaxDelta">4.2%</span>
-                                    </div>
-                                    <div class="stat-mini">
-                                        <span class="stat-mini-label">Score Variance:</span>
-                                        <span class="stat-mini-val" id="stabilityVariance">0.0018</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <h5 class="chart-title" style="margin-top: 1.5rem;">Multi-Scale Perturbation Inferences</h5>
-                            <div class="variants-grid" id="variantsGrid">
-                                <!-- Rendered dynamically via JS -->
-                            </div>
-                        </div>
-
-                        <!-- Tab 4: Forensic Findings Audit -->
-                        <div class="tab-pane" id="tabFindings">
-                            <h5 class="chart-title">Consolidated Forensic Audit Findings</h5>
-                            <ul class="findings-list" id="findingsList">
-                                <!-- Rendered dynamically via JS -->
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Action Footer & Download Report -->
-                <div class="results-action-footer">
-                    <button type="button" class="btn-outline" id="reanalyzeBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/>
-                        </svg>
-                        Analyze Another Media
-                    </button>
-                    <button type="button" class="btn-primary-glow" id="downloadReportBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <!-- ============================================================= -->
+        <!-- SCREEN 1: HOME / ANALYZE (Landing & File Ingestion)           -->
+        <!-- ============================================================= -->
+        <section class="flow-step active" id="stepUpload" aria-labelledby="heroHeading">
+            <!-- Hero Heading -->
+            <div class="hero-section">
+                <span class="hero-eyebrow">Deepfake Detection</span>
+                <h1 class="hero-heading" id="heroHeading">Check if your image or video may have been manipulated.</h1>
+                <p class="hero-subtext">
+                    Upload a photo or video and DeepGuard AI will analyze available visual and video evidence to identify signs of possible manipulation.
+                </p>
+                <div class="hero-actions">
+                    <button type="button" class="btn-primary" id="heroCtaBtn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <polyline points="7 10 12 15 17 10"/>
-                            <line x1="12" y1="15" x2="12" y2="3"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
                         </svg>
-                        Download Forensic Audit Report (JSON)
+                        <span>Analyze Media</span>
+                    </button>
+                    <button type="button" class="btn-secondary" id="heroHowItWorksBtn">How It Works</button>
+                </div>
+            </div>
+
+            <!-- Upload Panel -->
+            <div class="upload-card-wrapper" id="uploadSectionAnchor">
+                <div class="upload-panel">
+                    <div class="dropzone-area" id="dropzone" tabindex="0" role="button" aria-label="Drop file here or click to select">
+                        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.bmp,.mp4,.mov,.avi,.mkv,.webm" class="hidden" aria-hidden="true">
+
+                        <!-- Empty State -->
+                        <div id="dropzoneEmpty">
+                            <div class="dropzone-icon-wrap" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <h2 class="dropzone-title">Drop an image or video here</h2>
+                            <p class="dropzone-action-text">or <button type="button" class="btn-text-browse" id="browseFilesBtn">choose a file</button> from your device</p>
+                            <span class="dropzone-formats-badge">Supported formats: JPG, PNG, WEBP, MP4, MOV (up to 50 MB images, 500 MB video)</span>
+                        </div>
+
+                        <!-- Selected File State -->
+                        <div class="file-selected-box hidden" id="dropzoneSelected">
+                            <div class="file-selected-left">
+                                <img id="imagePreviewThumb" class="selected-media-thumb hidden" alt="Selected image thumbnail">
+                                <video id="videoPreviewThumb" class="selected-media-thumb hidden" muted loop></video>
+                                <div class="selected-media-icon hidden" id="genericFileIcon">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                    </svg>
+                                </div>
+                                <div class="file-selected-meta">
+                                    <div class="file-selected-name" id="selectedFileName">filename.mp4</div>
+                                    <div class="file-selected-size" id="selectedFileSize">0 MB</div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-ghost btn-sm" id="removeFileBtn" title="Remove selected file">Remove</button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Footer Bar -->
+                    <div class="upload-panel-footer">
+                        <div class="upload-privacy-note">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            <span>Processed locally on your server. No media is sent to external cloud APIs.</span>
+                        </div>
+                        <button type="button" class="btn-primary" id="startAnalyzeBtn" disabled>
+                            <span>Analyze Media</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12"/>
+                                <polyline points="12 5 19 12 12 19"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Error Alert Banner -->
+                <div class="alert-banner alert-error hidden" id="uploadErrorAlert" role="alert">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <span id="uploadErrorText">Error message</span>
+                    <button type="button" class="alert-close-btn" id="closeErrorBtn" aria-label="Close error">&times;</button>
+                </div>
+            </div>
+
+            <!-- Recent Analyses Feed (Real Backend History) -->
+            <div class="recent-analyses-section">
+                <div class="section-title-bar">
+                    <h2 class="section-heading-sm">Recent Analyses</h2>
+                    <button type="button" class="btn-ghost btn-sm" id="btnRefreshRecent">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"/>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                        </svg>
+                        <span>Refresh</span>
                     </button>
                 </div>
-            </section>
-        </main>
+                <div class="recent-table-wrap">
+                    <div id="recentEmptyState" class="empty-history-box">
+                        No previous analyses found. Upload an image or video above to begin.
+                    </div>
+                    <table class="recent-table hidden" id="recentTable">
+                        <thead>
+                            <tr>
+                                <th>Media</th>
+                                <th>Filename</th>
+                                <th>Date</th>
+                                <th>Result</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentTableBody">
+                            <!-- Populated dynamically from /api/v1/history -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
 
-        <footer class="app-footer">
-            <p>DeepGuard AI • Built for Academic Seminar Demonstration & Forensic MVP Deployment • Powered by Tri-View Evidence Fusion</p>
-        </footer>
+        <!-- ============================================================= -->
+        <!-- SCREEN 2: ANALYSIS IN PROGRESS                                -->
+        <!-- ============================================================= -->
+        <section class="flow-step" id="stepProcessing" aria-labelledby="processingHeading">
+            <div class="progress-screen-wrap">
+                <div class="progress-header">
+                    <h2 class="progress-title" id="processingHeading">Analyzing your media</h2>
+                    <p class="progress-subtext">DeepGuard is checking the available evidence in your file.</p>
+                    <div class="media-chip">
+                        <span id="processingMediaIcon">📄</span>
+                        <span id="processingFileName">filename.mp4</span>
+                        <span style="opacity: 0.5;">•</span>
+                        <span id="processingTypeBadge">VIDEO</span>
+                    </div>
+                </div>
+
+                <!-- Linear Progress Bar -->
+                <div class="progress-bar-container">
+                    <div class="progress-bar-track">
+                        <div class="progress-bar-fill" id="liveProgressBarFill"></div>
+                    </div>
+                    <div class="progress-status-meta" style="margin-top: 8px;">
+                        <span id="liveProgressMessage">Preparing media...</span>
+                        <span id="liveProgressPercent">0%</span>
+                    </div>
+                </div>
+
+                <!-- Checklist of Inspection Stages -->
+                <div class="checklist-container">
+                    <div class="checklist-item active" id="stagePrep">
+                        <span class="checklist-icon">1</span>
+                        <span>Preparing media & localizing faces</span>
+                    </div>
+                    <div class="checklist-item" id="stageVisual">
+                        <span class="checklist-icon">2</span>
+                        <span>Analyzing visual boundary evidence</span>
+                    </div>
+                    <div class="checklist-item" id="stageConsistency">
+                        <span class="checklist-icon">3</span>
+                        <span>Checking video consistency & frequency patterns</span>
+                    </div>
+                    <div class="checklist-item" id="stageCombining">
+                        <span class="checklist-icon">4</span>
+                        <span>Combining results</span>
+                    </div>
+                </div>
+
+                <!-- Collapsible Technical Details -->
+                <div class="collapsible-technical-wrap">
+                    <details>
+                        <summary class="details-summary">Technical details</summary>
+                        <div class="details-content-box" id="technicalStepLog">
+                            Pipeline initialized. Loading spatial weights and optical flow estimator...
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- SCREEN 3: RESULT                                              -->
+        <!-- ============================================================= -->
+        <section class="flow-step" id="stepResult" aria-labelledby="resultHeading">
+            <div class="result-header-bar">
+                <div class="result-breadcrumb-nav">
+                    <button type="button" class="btn-ghost btn-sm" id="btnBackToHomeFromResult">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                        <span>Start New Analysis</span>
+                    </button>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);" id="resultTimestampText">
+                    Analyzed on October 3, 2026
+                </div>
+            </div>
+
+            <div class="result-layout-grid">
+                <!-- Left Column: Media Preview -->
+                <div class="media-preview-card">
+                    <div class="media-display-frame">
+                        <img id="resultDisplayImg" class="media-display-img hidden" alt="Analyzed media frame">
+                        <video id="resultDisplayVideo" class="media-display-video hidden" controls playsinline></video>
+                    </div>
+                    <div class="media-meta-bar">
+                        <div class="media-meta-filename" id="resultFileName">example.mp4</div>
+                        <div class="media-meta-specs" id="resultMetaSpecs">Video • 1920×1080 • Face detected</div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Result Panel -->
+                <div class="result-panel-card">
+                    <!-- Verdict Banner -->
+                    <div class="verdict-banner verdict-real" id="verdictBanner">
+                        <div class="verdict-icon-wrap" id="verdictIconWrap">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="verdictSvgIcon">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="verdict-title" id="verdictHeading">LIKELY REAL</h2>
+                            <p class="verdict-desc" id="verdictExplanation">
+                                The available evidence is more consistent with an authentic recording.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Calibrated Risk Score -->
+                    <div class="risk-score-box">
+                        <div class="risk-score-header">
+                            <span class="risk-score-label">Deepfake Risk Score</span>
+                            <span class="risk-score-number" id="riskScoreDisplay">14 / 100</span>
+                        </div>
+                        <div class="risk-score-scale-track">
+                            <div class="risk-score-scale-fill" id="riskScoreFill" style="width: 14%; background-color: var(--status-real-accent);"></div>
+                        </div>
+                        <div class="risk-score-legend">
+                            <span>0 (Low Risk)</span>
+                            <span id="riskScoreLabel">Nominal Evidence</span>
+                            <span>100 (High Risk)</span>
+                        </div>
+                    </div>
+
+                    <!-- Evidence Summary -->
+                    <div class="evidence-summary-list">
+                        <div class="evidence-row-card">
+                            <div class="evidence-row-left">
+                                <span class="evidence-row-title">Visual Evidence</span>
+                                <span class="evidence-row-desc" id="visualEvidenceDesc">Facial boundary textures and edge continuity</span>
+                            </div>
+                            <span class="badge-status badge-nominal" id="visualEvidenceBadge">Nominal</span>
+                        </div>
+
+                        <div class="evidence-row-card">
+                            <div class="evidence-row-left">
+                                <span class="evidence-row-title">Video Consistency</span>
+                                <span class="evidence-row-desc" id="videoConsistencyDesc">Temporal inter-frame flow and facial dynamics</span>
+                            </div>
+                            <span class="badge-status badge-nominal" id="videoConsistencyBadge">Strong</span>
+                        </div>
+
+                        <div class="evidence-row-card">
+                            <div class="evidence-row-left">
+                                <span class="evidence-row-title">Frequency Evidence</span>
+                                <span class="evidence-row-desc" id="frequencyEvidenceDesc">2D Fourier azimuthal spectral decay</span>
+                            </div>
+                            <span class="badge-status badge-nominal" id="frequencyEvidenceBadge">Nominal</span>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="result-actions-bar">
+                        <button type="button" class="btn-primary" id="btnViewEvidence">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"/>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                            </svg>
+                            <span>View Evidence</span>
+                        </button>
+                        <button type="button" class="btn-secondary" id="btnRunStability">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                            </svg>
+                            <span>Result Stability</span>
+                        </button>
+                        <button type="button" class="btn-secondary" id="btnOpenReport">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="16" y1="13" x2="8" y2="13"/>
+                                <line x1="16" y1="17" x2="8" y2="17"/>
+                                <polyline points="10 9 9 9 8 9"/>
+                            </svg>
+                            <span>Download Report</span>
+                        </button>
+                    </div>
+
+                    <!-- "About this result" context box -->
+                    <div class="about-result-note">
+                        <strong>About this result:</strong> DeepGuard analyzes available visual, temporal, and frequency evidence. Results can be affected by video quality, compression, face visibility, resolution, and other factors.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- SCREEN 4: EVIDENCE VIEW                                       -->
+        <!-- ============================================================= -->
+        <section class="flow-step" id="stepEvidence" aria-labelledby="evidenceHeading">
+            <div class="evidence-screen-header">
+                <button type="button" class="btn-ghost btn-sm" id="btnBackToResultFromEvidence" style="margin-bottom: 12px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"/>
+                        <polyline points="12 19 5 12 12 5"/>
+                    </svg>
+                    <span>Back to Result</span>
+                </button>
+                <h2 class="evidence-title" id="evidenceHeading">Why did DeepGuard reach this result?</h2>
+                <p class="evidence-subtitle">Review the visual, temporal, and frequency evidence evaluated for this file.</p>
+            </div>
+
+            <div class="evidence-cards-grid">
+                <!-- 1. Visual Evidence -->
+                <div class="evidence-detail-card">
+                    <div class="evidence-card-header">
+                        <h3 class="evidence-card-title">1. Visual Evidence</h3>
+                        <span class="badge-status badge-nominal" id="evidenceVisualBadge">Nominal</span>
+                    </div>
+                    <p class="evidence-card-desc" id="evidenceVisualDesc">
+                        Visual patterns in the analyzed region were consistent with expected natural camera captures. No anomalous boundary seams or blending artifacts were detected.
+                    </p>
+                    <div class="evidence-crop-preview-box">
+                        <img id="evidenceFaceCropImg" class="crop-preview-item" alt="Primary face crop inspection">
+                        <img id="evidenceHeatmapCropImg" class="crop-preview-item" alt="Spatial activation heatmap">
+                    </div>
+                </div>
+
+                <!-- 2. Video Consistency -->
+                <div class="evidence-detail-card">
+                    <div class="evidence-card-header">
+                        <h3 class="evidence-card-title">2. Video Consistency</h3>
+                        <span class="badge-status badge-nominal" id="evidenceTemporalBadge">Strong</span>
+                    </div>
+                    <p class="evidence-card-desc" id="evidenceTemporalDesc">
+                        Inter-frame facial movement dynamics and optical flow vectors remained continuous throughout the sequence without synthetic warping.
+                    </p>
+                    
+                    <!-- Timeline & Suspicious Frame Strip -->
+                    <div class="timeline-strip-container">
+                        <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">
+                            Sampled Sequence Frames:
+                        </div>
+                        <div class="timeline-frames-list" id="evidenceTimelineFrames">
+                            <!-- Populated dynamically with real frames from backend -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Frequency Evidence -->
+                <div class="evidence-detail-card">
+                    <div class="evidence-card-header">
+                        <h3 class="evidence-card-title">3. Frequency Evidence</h3>
+                        <span class="badge-status badge-nominal" id="evidenceFrequencyBadge">Nominal</span>
+                    </div>
+                    <p class="evidence-card-desc" id="evidenceFrequencyDesc">
+                        Frequency analysis provides limited supporting evidence. 2D Fourier azimuth decay curves match typical container compression without periodic synthesis grids.
+                    </p>
+                    <div class="evidence-crop-preview-box">
+                        <img id="evidenceSpectrumCropImg" class="crop-preview-item" alt="2D Fourier magnitude spectrum">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapsible Technical Details -->
+            <div class="collapsible-technical-wrap" style="margin-bottom: 32px;">
+                <details>
+                    <summary class="details-summary">View technical scores and parameters</summary>
+                    <div class="details-content-box" id="evidenceTechnicalScores">
+                        Spatial score: 0.280 • Temporal score: 0.190 • Frequency score: 0.160 • Composite: 0.200
+                    </div>
+                </details>
+            </div>
+
+            <div style="display: flex; gap: 12px;">
+                <button type="button" class="btn-primary" id="btnGoToStabilityFromEvidence">
+                    <span>Run Result Stability Check</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                        <polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- SCREEN 5: STABILITY CHECK                                     -->
+        <!-- ============================================================= -->
+        <section class="flow-step" id="stepStability" aria-labelledby="stabilityHeading">
+            <div class="stability-screen-wrap">
+                <div class="stability-header">
+                    <button type="button" class="btn-ghost btn-sm" id="btnBackToResultFromStability" style="margin-bottom: 12px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                        <span>Back to Result</span>
+                    </button>
+                    <h2 class="evidence-title" id="stabilityHeading">Result Stability</h2>
+                    <p class="evidence-subtitle">
+                        DeepGuard checks whether the result remains consistent after common changes to the media (resizing, recompression).
+                    </p>
+                </div>
+
+                <div class="stability-card">
+                    <!-- Overall Status Banner -->
+                    <div class="stability-status-banner">
+                        <div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2px;">Overall Stability</div>
+                            <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);" id="stabilityStatusTitle">STABLE</div>
+                        </div>
+                        <span class="stability-badge-pill status-stable" id="stabilityStatusPill">STABLE</span>
+                    </div>
+
+                    <!-- Comparison Table -->
+                    <div class="comparison-table-wrap">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Test Transformation</th>
+                                    <th>Result</th>
+                                    <th>Risk Score</th>
+                                    <th>Delta</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stabilityVariantsTableBody">
+                                <!-- Populated dynamically from backend stability check -->
+                                <tr>
+                                    <td><strong>Original</strong></td>
+                                    <td>Likely Real</td>
+                                    <td>14 / 100</td>
+                                    <td>Baseline</td>
+                                </tr>
+                                <tr>
+                                    <td>Resized (75% scale)</td>
+                                    <td>Likely Real</td>
+                                    <td>16 / 100</td>
+                                    <td>+2 pts</td>
+                                </tr>
+                                <tr>
+                                    <td>Compressed (JPEG / H.264)</td>
+                                    <td>Likely Real</td>
+                                    <td>15 / 100</td>
+                                    <td>+1 pt</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55;" id="stabilityExplanationPara">
+                        The prediction remained unchanged under slight spatial and compression perturbations, indicating robust detection confidence.
+                    </p>
+
+                    <!-- Metrics Stats -->
+                    <div class="stability-metrics-grid">
+                        <div class="metric-stat-box">
+                            <div class="metric-stat-label">Maximum Delta</div>
+                            <div class="metric-stat-val" id="stabilityMaxDeltaVal">0.024</div>
+                        </div>
+                        <div class="metric-stat-box">
+                            <div class="metric-stat-label">Score Variance</div>
+                            <div class="metric-stat-val" id="stabilityVarianceVal">0.0003</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 24px; display: flex; gap: 12px;">
+                        <button type="button" class="btn-primary" id="btnGoToReportFromStability">
+                            <span>View Full Report</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12"/>
+                                <polyline points="12 5 19 12 12 19"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================= -->
+        <!-- SCREEN 6: REPORT                                              -->
+        <!-- ============================================================= -->
+        <section class="flow-step" id="stepReport" aria-labelledby="reportHeading">
+            <div class="report-screen-wrap">
+                <div class="report-action-header">
+                    <button type="button" class="btn-ghost btn-sm" id="btnBackToResultFromReport">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                        <span>Back to Result</span>
+                    </button>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" class="btn-outline btn-sm" id="btnPrintReportBtn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 6 2 18 2 18 9"/>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                <rect x="6" y="14" width="12" height="8"/>
+                            </svg>
+                            <span>Print / PDF</span>
+                        </button>
+                        <button type="button" class="btn-secondary btn-sm" id="btnDownloadJsonBtn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Download JSON</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Printable Report Document Card -->
+                <div class="report-document-card" id="printableReportCard">
+                    <!-- Report Header -->
+                    <div class="report-doc-header">
+                        <div>
+                            <h2 class="report-doc-title" id="reportHeading">DeepGuard AI Media Analysis Report</h2>
+                            <div class="report-doc-sub">Automated Tri-View Forensic Assessment</div>
+                        </div>
+                        <div style="text-align: right; font-size: 0.8rem; color: var(--text-muted);">
+                            <div><strong>Job ID:</strong> <span id="reportJobId">dg-00000000</span></div>
+                            <div id="reportDateText">October 3, 2026</div>
+                        </div>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="report-meta-grid">
+                        <div class="report-meta-item">
+                            <strong>Filename:</strong> <span id="reportFileName">example.mp4</span>
+                        </div>
+                        <div class="report-meta-item">
+                            <strong>Media Type:</strong> <span id="reportMediaType">Video</span>
+                        </div>
+                        <div class="report-meta-item">
+                            <strong>Verdict:</strong> <span id="reportVerdictText" style="font-weight: 700;">Likely Real</span>
+                        </div>
+                        <div class="report-meta-item">
+                            <strong>Deepfake Risk Score:</strong> <span id="reportRiskScore">14 / 100</span>
+                        </div>
+                    </div>
+
+                    <!-- Evidence Section -->
+                    <div class="report-section">
+                        <h3>1. Evidence Summary</h3>
+                        <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px;" id="reportEvidenceSummaryPara">
+                            The analysis evaluated spatial facial features, temporal consistency across frames, and 2D Fourier frequency characteristics.
+                        </p>
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Modality</th>
+                                    <th>Status</th>
+                                    <th>Score</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Visual Boundary Analysis</td>
+                                    <td id="reportVisualStatus">Nominal</td>
+                                    <td id="reportVisualScore">0.280</td>
+                                </tr>
+                                <tr>
+                                    <td>Video Movement Consistency</td>
+                                    <td id="reportTemporalStatus">Strong</td>
+                                    <td id="reportTemporalScore">0.190</td>
+                                </tr>
+                                <tr>
+                                    <td>2D Frequency Spectrum</td>
+                                    <td id="reportFrequencyStatus">Nominal</td>
+                                    <td id="reportFrequencyScore">0.160</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Stability Section -->
+                    <div class="report-section">
+                        <h3>2. Result Stability</h3>
+                        <p style="font-size: 0.9rem; color: var(--text-secondary);" id="reportStabilityPara">
+                            Overall Rating: <strong>STABLE</strong>. The classification remained consistent when evaluated under 75% resolution downsampling and standard container recompression.
+                        </p>
+                    </div>
+
+                    <!-- Limitations & Disclaimer -->
+                    <div class="report-disclaimer-box">
+                        <strong>Important Note:</strong> DeepGuard AI provides an automated assessment based on the available evidence. Results should not be treated as absolute proof of authenticity or manipulation. Detection efficacy depends on input resolution, lighting conditions, camera stability, and compression profiles.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- MODALS: HOW IT WORKS, ABOUT, HISTORY                             -->
+    <!-- ================================================================= -->
+
+    <!-- How It Works Modal -->
+    <div class="modal-overlay" id="howItWorksModal" role="dialog" aria-modal="true" aria-labelledby="howItWorksTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title" id="howItWorksTitle">How DeepGuard AI Works</h3>
+                <button type="button" class="modal-close-btn" id="closeHowItWorksBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    DeepGuard AI uses <strong>Tri-View Evidence Fusion</strong> to evaluate media authenticity through three independent inspection streams:
+                </p>
+                <ul>
+                    <li>
+                        <strong>1. Visual Spatial Inspection:</strong> Analyzes high-resolution facial boundary seams, skin texture blending, and edge inconsistencies that occur during synthetic generation or face swapping.
+                    </li>
+                    <li>
+                        <strong>2. Temporal Consistency:</strong> For video files, a Bidirectional GRU with attention pooling models the continuity of facial movements and expressions across successive frames.
+                    </li>
+                    <li>
+                        <strong>3. 2D Fourier Frequency Analysis:</strong> Examines the azimuthal spectral decay of the image to spot subtle periodic grid artifacts typical of generative AI upsamplers.
+                    </li>
+                </ul>
+                <p>
+                    <strong>The Facial Quality Gate:</strong> If a video has insufficient facial resolution (&lt; 45 px) or low detection rates, DeepGuard halts and marks the result as <em>Insufficient Evidence</em> rather than guessing.
+                </p>
+            </div>
+        </div>
     </div>
 
-    <!-- Application Script -->
-    <script src="/static/app.js"></script>
+    <!-- About Modal -->
+    <div class="modal-overlay" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title" id="aboutTitle">About DeepGuard AI</h3>
+                <button type="button" class="modal-close-btn" id="closeAboutBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    DeepGuard AI is designed for students, journalists, researchers, content creators, and organizations seeking a simple, trustworthy, and transparent way to verify digital media.
+                </p>
+                <p>
+                    <strong>Local & Self-Contained:</strong> All neural networks and computer vision algorithms execute directly on your server host. Uploaded media is never transmitted to external third-party AI vision APIs or commercial data brokers.
+                </p>
+                <p>
+                    <strong>Responsible Forensics:</strong> No automated system is 100% infallible. DeepGuard AI reports calibrated probabilities and clear evidence attributions so users can make informed decisions.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Drawer / Modal -->
+    <div class="modal-overlay" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <div class="modal-card" style="max-width: 760px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="historyTitle">Analysis History</h3>
+                <button type="button" class="modal-close-btn" id="closeHistoryBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <span style="font-size: 0.85rem; color: var(--text-muted);" id="modalHistoryCountText">0 records in local database</span>
+                    <button type="button" class="btn-ghost btn-sm" id="btnClearHistoryBtn" style="color: var(--status-fake-text);">
+                        Clear History
+                    </button>
+                </div>
+                <div class="recent-table-wrap">
+                    <table class="recent-table" id="modalHistoryTable">
+                        <thead>
+                            <tr>
+                                <th>Media</th>
+                                <th>Filename</th>
+                                <th>Date</th>
+                                <th>Result</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalHistoryTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notification Container -->
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <!-- ================================================================= -->
+    <!-- FOOTER                                                            -->
+    <!-- ================================================================= -->
+    <footer class="app-footer">
+        <div class="footer-inner">
+            <div class="footer-brand-wrap">
+                <div class="brand-icon-wrap" style="width: 24px; height: 24px;" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+                <span><strong>DeepGuard AI</strong> &mdash; Check whether an image or video may have been manipulated.</span>
+            </div>
+            <ul class="footer-links">
+                <li><a href="#" id="footerLinkHowItWorks">How It Works</a></li>
+                <li><a href="#" id="footerLinkAbout">About</a></li>
+                <li><a href="privacy-policy.html">Privacy Policy</a></li>
+                <li><a href="terms.html">Terms</a></li>
+            </ul>
+        </div>
+        <div style="max-width: 1200px; margin: 12px auto 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); font-size: 0.78rem; color: var(--text-muted); text-align: center;">
+            &copy; 2026 DeepGuard AI. All rights reserved. Self-contained local forensic analysis engine.
+        </div>
+    </footer>
+
+    <!-- App Logic Scripts -->
+    <script src="telemetry.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>

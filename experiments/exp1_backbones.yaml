@@ -1,0 +1,39 @@
+# Experiment 1: Vision Backbone Architecture Comparison
+# Status: FRAMEWORK READY — NOT RUN (Awaiting labeled dataset ingestion)
+
+experiment:
+  id: "EXP-01-BACKBONES"
+  name: "Comparative Evaluation of Spatial Backbones"
+  objective: "Determine optimal trade-off between F1 score, inference latency, and parameter size."
+  
+candidates:
+  - name: "custom_cnn"
+    description: "5-layer lightweight convolutional baseline"
+    pretrained: false
+    embedding_dim: 128
+    
+  - name: "efficientnet_b0"
+    description: "Compound scaled mobile inverted bottleneck architecture"
+    pretrained: true
+    embedding_dim: 128
+    
+  - name: "resnet18"
+    description: "Residual learning 18-layer standard reference baseline"
+    pretrained: true
+    embedding_dim: 128
+
+training_hyperparameters:
+  batch_size: 16
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  optimizer: "AdamW"
+  scheduler: "CosineAnnealingLR"
+  epochs: 15
+  early_stopping_patience: 4
+
+evaluation_metrics:
+  - "f1_score"
+  - "balanced_accuracy"
+  - "roc_auc"
+  - "inference_time_ms"
+  - "parameter_count"

@@ -24,7 +24,7 @@ class FFTAnalyzer:
 
         img_float = np.float32(image_gray)
         # Apply Hanning window to reduce spectral leakage at borders
-        h, w = img_float.shape
+        h, w = img_float.shape[:2]
         window_y = np.hanning(h)
         window_x = np.hanning(w)
         window_2d = np.outer(window_y, window_x)
@@ -32,7 +32,7 @@ class FFTAnalyzer:
 
         f = np.fft.fft2(windowed)
         fshift = np.fft.fftshift(f)
-        magnitude_spectrum = 20 * np.log(np.abs(fshift) + 1.0)
+        magnitude_spectrum = 20 * np.log10(np.abs(fshift) + 1.0)
         return fshift, magnitude_spectrum
 
     @staticmethod
@@ -77,57 +77,98 @@ class FFTAnalyzer:
 
         if len(radial_profile) < 10:
             return {
-                "anomaly_score": 0.20,
-                "high_freq_ratio": 0.20,
+                "anomaly_score": 0.15,
+                "high_freq_ratio": 0.15,
                 "grid_artifact_score": 0.10,
+                "spectral_slope": -1.55,
                 "radial_profile": radial_profile.tolist(),
                 "magnitude_spectrum_vis": norm_mag_uint8,
             }
 
-        # Analyze low-freq vs high-freq energy distribution
         n_bins = len(radial_profile)
-        low_band = radial_profile[1 : int(n_bins * 0.3)]
-        mid_band = radial_profile[int(n_bins * 0.3) : int(n_bins * 0.7)]
-        high_band = radial_profile[int(n_bins * 0.7) :]
+        h, w = mag.shape
+        cy, cx = h // 2, w // 2
+        y, x = np.ogrid[:h, :w]
+        r_2d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
 
-        low_energy = np.mean(low_band) if len(low_band) > 0 else 1.0
-        high_energy = np.mean(high_band) if len(high_band) > 0 else 0.1
+        # 1. 2D Periodic Peak Prominence (Checkerboard / GAN Grid Detector)
+        # Transposed convolutions and GAN lattices produce isolated periodic spikes in 2D spectrum
+        dilated = cv2.dilate(mag, np.ones((5, 5), dtype=np.uint8))
+        local_peaks = (mag == dilated) & (mag > 30.0)
+        local_peaks[r_2d < 25] = False
 
-        # In natural images, high_energy / low_energy is smooth and low.
-        # Synthetics often have either abnormal high-frequency noise or unnatural over-smoothing.
-        energy_ratio = float(high_energy / max(low_energy, 1e-4))
+        blurred_mag = cv2.GaussianBlur(mag, (15, 15), 3.0)
+        prominence = mag - blurred_mag
+        peak_proms = prominence[local_peaks]
+        top_prom = float(np.mean(np.sort(peak_proms)[-5:])) if len(peak_proms) >= 5 else 0.0
 
-        # Check for periodic grid / checkerboard peaks in mid-to-high frequencies
-        # (Standard deviation of radial second derivative indicates anomalous spectral peaks)
-        if len(radial_profile) > 5:
-            d2 = np.diff(radial_profile, n=2)
-            grid_artifact_score = float(min(1.0, np.std(d2) * 1.5))
+        if top_prom <= 14.0:
+            grid_artifact_score = float(0.08 + 0.12 * (max(0.0, top_prom - 8.0) / 6.0))
         else:
-            grid_artifact_score = 0.1
+            grid_artifact_score = float(np.clip(0.20 + (top_prom - 14.0) / 12.0 * 0.75, 0.20, 0.95))
 
-        # Measure deviation from natural 1/f log-linear decay
-        x_log = np.log(np.arange(1, len(radial_profile) + 1))
-        y_log = np.log(np.maximum(radial_profile, 1e-4))
-        # Fit linear regression y = a*x + b
-        poly = np.polyfit(x_log, y_log, 1)
-        slope = poly[0]
-        # Natural photographic slope typically is around -1.2 to -1.8
-        slope_deviation = abs(slope - (-1.5))
-        slope_anomaly = min(1.0, slope_deviation / 1.5)
+        # 2. Linear Spectral Decay Slope (1/f natural photographic law)
+        linear_mag = np.abs(fshift)
+        radial_linear = cls.azimuthal_average(linear_mag)
 
-        # Composite frequency anomaly score (0.0 to 1.0)
+        fit_start = max(2, int(n_bins * 0.05))
+        fit_end = int(n_bins * 0.80)
+        if fit_end > fit_start + 3:
+            r_fit = np.arange(fit_start, fit_end)
+            lin_fit = np.maximum(radial_linear[fit_start:fit_end], 1e-4)
+            poly = np.polyfit(np.log10(r_fit), np.log10(lin_fit), 1)
+            slope = float(poly[0])
+
+            # Natural photographic decay slope typically falls in [-2.2, -1.1]
+            if -2.2 <= slope <= -1.1:
+                slope_anomaly = float(0.10 + 0.12 * (abs(slope - (-1.55)) / 0.65))
+            elif slope > -1.1:
+                slope_anomaly = float(np.clip(0.22 + (slope - (-1.1)) * 0.70, 0.22, 0.95))
+            else:
+                slope_anomaly = float(np.clip(0.22 + ((-2.2) - slope) * 0.60, 0.22, 0.95))
+        else:
+            slope = -1.55
+            slope_anomaly = 0.15
+
+        # 3. High to low energy ratio
+        low_e = np.mean(radial_linear[1 : max(2, int(n_bins * 0.25))])
+        high_e = np.mean(radial_linear[int(n_bins * 0.75) :])
+        linear_ratio = float(high_e / max(low_e, 1e-6))
+        ratio_anomaly = float(np.clip(linear_ratio * 40.0, 0.05, 0.95))
+
+        # 4. High-frequency sensor noise non-Gaussianity (Kurtosis anomaly)
+        # Natural sensor shot noise follows Gaussian distribution (kurtosis around 3 to 150 across natural scenes).
+        # Generative diffusion models exhibit extreme heavy-tailed kurtosis (>300) due to localized over-smoothing mixed with sharp boundary tokens.
+        uint8_gray = np.uint8(np.clip(image_gray if len(image_gray.shape) == 2 else cv2.cvtColor(image_gray, cv2.COLOR_RGB2GRAY), 0, 255))
+        blurred = cv2.medianBlur(uint8_gray, 3).astype(np.float32)
+        noise_res = uint8_gray.astype(np.float32) - blurred
+        n_std = float(np.std(noise_res))
+        if n_std > 1e-4:
+            kurt = float(np.mean(((noise_res - np.mean(noise_res)) / n_std) ** 4))
+            if kurt > 350.0:
+                noise_anomaly = float(np.clip(0.35 + (kurt - 350.0) / 600.0 * 0.55, 0.35, 0.92))
+            elif kurt < 4.0:
+                noise_anomaly = 0.65  # Completely flat cartoon/unnatural
+            else:
+                noise_anomaly = float(np.clip(0.08 + (kurt / 350.0) * 0.20, 0.08, 0.28))
+        else:
+            noise_anomaly = 0.70
+
+        # Composite calibrated frequency anomaly score (0.0 to 1.0)
         composite_score = (
-            0.45 * slope_anomaly +
             0.35 * grid_artifact_score +
-            0.20 * min(1.0, abs(energy_ratio - 0.25) * 3.0)
+            0.25 * slope_anomaly +
+            0.15 * ratio_anomaly +
+            0.25 * noise_anomaly
         )
-        composite_score = float(np.clip(composite_score, 0.02, 0.98))
+        composite_score = float(np.clip(composite_score, 0.05, 0.95))
 
         return {
-            "anomaly_score": composite_score,
-            "high_freq_ratio": float(energy_ratio),
-            "grid_artifact_score": float(grid_artifact_score),
-            "spectral_slope": float(slope),
+            "anomaly_score": round(composite_score, 4),
+            "high_freq_ratio": round(linear_ratio, 5),
+            "grid_artifact_score": round(grid_artifact_score, 4),
+            "spectral_slope": round(slope, 3),
+            "noise_kurtosis_anomaly": round(noise_anomaly, 4),
             "radial_profile": radial_profile.tolist(),
             "magnitude_spectrum_vis": norm_mag_uint8,
         }

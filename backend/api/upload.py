@@ -1,70 +1,151 @@
-"""Upload endpoint for media ingestion and job dispatch."""
+"""Upload endpoint for media ingestion, validation, and background job dispatch."""
 
 import os
 import shutil
 import threading
 import uuid
+import logging
+from typing import Optional
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from backend.config import settings
 from backend.schemas.analysis import MediaUploadResponse, JobStatus
 from backend.job_store import job_store
 from backend.services.image_service import ImageAnalysisService
 from backend.services.video_service import VideoAnalysisService
-from preprocessing.image import ImagePreprocessor, ALLOWED_IMAGE_EXTENSIONS
-from preprocessing.video import ALLOWED_VIDEO_EXTENSIONS
+from preprocessing.image import ImagePreprocessor
+from preprocessing.video import VideoPreprocessor
 
+logger = logging.getLogger("deepguard.upload")
 router = APIRouter()
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 image_service = ImageAnalysisService()
 video_service = VideoAnalysisService()
 
 
 def process_media_background(job_id: str, file_path: str, media_type: str, original_filename: str):
-    """Background task to run deepfake detection pipelines."""
+    """Background task to run forensic inference pipelines with real progress callbacks."""
     try:
-        job_store.update_progress(job_id, 10, "Initializing ML inference streams...")
+        def on_progress(pct: int, msg: str):
+            job_store.update_progress(job_id, pct, msg)
+
+        on_progress(10, "Validating file integrity...")
+
         if media_type == "image":
             image_rgb = ImagePreprocessor.load_image_rgb(file_path)
-            res = image_service.analyze_image(image_rgb, job_id=job_id, media_name=original_filename)
+            res = image_service.analyze_image(
+                image_rgb,
+                job_id=job_id,
+                media_name=original_filename,
+                progress_callback=on_progress,
+            )
             job_store.complete_job(job_id, res)
         else:
-            def on_progress(pct: int, msg: str):
-                job_store.update_progress(job_id, pct, msg)
-
-            res = video_service.analyze_video(file_path, job_id=job_id, progress_callback=on_progress)
+            res = video_service.analyze_video(
+                file_path,
+                job_id=job_id,
+                progress_callback=on_progress,
+            )
             job_store.complete_job(job_id, res)
+
     except Exception as e:
+        logger.error(f"Error analyzing {media_type} job {job_id}: {str(e)}", exc_info=True)
         job_store.fail_job(job_id, str(e))
+    finally:
+        if settings.CLEANUP_TEMP_UPLOADS and os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except Exception:
+                pass
 
 
 @router.post("/media", response_model=MediaUploadResponse)
+@router.post("/upload", response_model=MediaUploadResponse)
 async def upload_media(file: UploadFile = File(...)):
-    """Upload an image or video file for deepfake forensics analysis."""
-    filename = file.filename or "media_upload"
+    """Upload an image or video file for deepfake analysis with strict input validation."""
+    raw_filename = file.filename or "media_upload"
+    # Prevent path traversal
+    filename = os.path.basename(raw_filename)
     ext = os.path.splitext(filename)[1].lower()
+    content_type = (file.content_type or "").lower()
 
-    if ext in ALLOWED_IMAGE_EXTENSIONS:
+    # 1. Extension and media type detection
+    if ext in settings.ALLOWED_IMAGE_EXTENSIONS:
         media_type = "image"
-    elif ext in ALLOWED_VIDEO_EXTENSIONS:
+        max_size = settings.MAX_IMAGE_SIZE_BYTES
+    elif ext in settings.ALLOWED_VIDEO_EXTENSIONS:
         media_type = "video"
+        max_size = settings.MAX_VIDEO_SIZE_BYTES
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported format '{ext}'. Allowed: images {ALLOWED_IMAGE_EXTENSIONS}, videos {ALLOWED_VIDEO_EXTENSIONS}",
+            detail=(
+                f"Unsupported file type '{ext}'. "
+                f"Allowed image formats: {sorted(list(settings.ALLOWED_IMAGE_EXTENSIONS))}; "
+                f"Allowed video formats: {sorted(list(settings.ALLOWED_VIDEO_EXTENSIONS))}."
+            ),
         )
 
+    # 2. Generate safe UUID filename
     job_id = str(uuid.uuid4())[:8]
-    safe_name = f"{job_id}_{filename}"
-    saved_path = os.path.join(UPLOAD_DIR, safe_name)
+    safe_disk_filename = f"{job_id}_{filename}"
+    saved_path = os.path.join(str(settings.UPLOAD_DIR), safe_disk_filename)
 
-    # Save uploaded stream
-    with open(saved_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    # 3. Stream upload with size validation
+    file_size = 0
+    try:
+        with open(saved_path, "wb") as buffer:
+            chunk_size = 1024 * 1024  # 1MB chunks
+            while True:
+                chunk = await file.read(chunk_size)
+                if not chunk:
+                    break
+                file_size += len(chunk)
+                if file_size > max_size:
+                    buffer.close()
+                    if os.path.exists(saved_path):
+                        os.remove(saved_path)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds maximum allowed size ({max_size / (1024*1024):.0f}MB).",
+                    )
+                buffer.write(chunk)
+    except HTTPException:
+        raise
+    except Exception as e:
+        if os.path.exists(saved_path):
+            os.remove(saved_path)
+        logger.error(f"Upload write failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save uploaded file.")
 
-    job_store.create_job(job_id=job_id, media_type=media_type, filename=filename)
+    # 4. Check for empty files
+    if file_size == 0:
+        if os.path.exists(saved_path):
+            os.remove(saved_path)
+        raise HTTPException(status_code=400, detail="The uploaded file is empty (0 bytes).")
 
-    # Launch processing in background thread
+    # 5. Fast header check for images to catch corrupted or deceptive files early
+    if media_type == "image":
+        valid, msg = ImagePreprocessor.validate_file(saved_path)
+        if not valid:
+            if os.path.exists(saved_path):
+                os.remove(saved_path)
+            raise HTTPException(status_code=400, detail=msg)
+    else:
+        valid, msg = VideoPreprocessor.validate_file(saved_path)
+        if not valid:
+            if os.path.exists(saved_path):
+                os.remove(saved_path)
+            raise HTTPException(status_code=400, detail=msg)
+
+    # 6. Initialize job in database
+    job_store.create_job(
+        job_id=job_id,
+        media_type=media_type,
+        filename=filename,
+        file_size_bytes=file_size,
+    )
+
+    # 7. Dispatch background worker thread
     worker = threading.Thread(
         target=process_media_background,
         args=(job_id, saved_path, media_type, filename),
@@ -77,13 +158,13 @@ async def upload_media(file: UploadFile = File(...)):
         status=JobStatus.QUEUED,
         media_type=media_type,
         filename=filename,
-        message="Media uploaded successfully. Analysis job has started.",
+        message="File received. Analysis has been queued.",
     )
 
 
 @router.post("/samples/run/{sample_type}", response_model=MediaUploadResponse)
 async def run_preset_sample(sample_type: str):
-    """Run detection on built-in seminar preset fixtures."""
+    """Run detection on built-in test fixtures for seminar verification."""
     from samples.sample_generator import (
         generate_sample_authentic_image,
         generate_sample_synthetic_image,
@@ -103,10 +184,19 @@ async def run_preset_sample(sample_type: str):
         media_type = "video"
         filename = "sample_video.mp4"
     else:
-        raise HTTPException(status_code=400, detail=f"Unknown sample preset '{sample_type}'. Allowed: authentic, synthetic, video")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown sample preset '{sample_type}'. Allowed: authentic, synthetic, video",
+        )
 
+    file_size = os.path.getsize(path) if os.path.exists(path) else 0
     job_id = str(uuid.uuid4())[:8]
-    job_store.create_job(job_id=job_id, media_type=media_type, filename=filename)
+    job_store.create_job(
+        job_id=job_id,
+        media_type=media_type,
+        filename=filename,
+        file_size_bytes=file_size,
+    )
 
     worker = threading.Thread(
         target=process_media_background,
@@ -120,5 +210,5 @@ async def run_preset_sample(sample_type: str):
         status=JobStatus.QUEUED,
         media_type=media_type,
         filename=filename,
-        message=f"Preset fixture '{sample_type}' queued successfully.",
+        message="Preset media queued for analysis.",
     )

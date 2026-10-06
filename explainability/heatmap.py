@@ -59,7 +59,7 @@ class HeatmapGenerator:
 
         # Tag banner
         tag = f"{label}: {round(score * 100, 1)}%" if score is not None else label
-        (tw, th), baseline = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+        (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
 
         tag_y1 = max(0, y - th - 8)
         tag_y2 = y

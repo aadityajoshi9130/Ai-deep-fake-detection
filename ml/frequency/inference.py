@@ -25,8 +25,8 @@ class FrequencyDetector:
     def __init__(self):
         self.analyzer = FFTAnalyzer()
 
-    def analyze_crop(self, face_or_frame: np.ndarray) -> FrequencyResult:
-        """Run frequency analysis on an aligned RGB face crop or image."""
+    def analyze_crop(self, face_or_frame: np.ndarray, full_frame: Optional[np.ndarray] = None) -> FrequencyResult:
+        """Run frequency analysis on an aligned RGB face crop and optional full image."""
         if face_or_frame is None or face_or_frame.size == 0:
             return FrequencyResult(
                 frequency_score=0.50,
@@ -45,9 +45,14 @@ class FrequencyDetector:
         analysis = self.analyzer.analyze_frequency_anomalies(resized)
         score = analysis["anomaly_score"]
 
-        if score > 0.65:
-            verdict = "High Spectral Anomaly (Synthetic Grid / Slope Deviation)"
-        elif score > 0.45:
+        # If full frame provided, fuse native global frequency anomalies (e.g. generative diffusion kurtosis)
+        if full_frame is not None and full_frame.size > 0:
+            analysis_full = self.analyzer.analyze_frequency_anomalies(full_frame)
+            score = max(score, 0.60 * analysis_full["anomaly_score"] + 0.40 * score)
+
+        if score > 0.62:
+            verdict = "High Spectral Anomaly (Synthetic Grid / Noise Deviation)"
+        elif score > 0.38:
             verdict = "Mild Spectral Perturbation"
         else:
             verdict = "Consistent Natural Spectrum"

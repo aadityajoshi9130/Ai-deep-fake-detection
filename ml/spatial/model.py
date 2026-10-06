@@ -116,16 +116,16 @@ class SpatialFeatureExtractor:
         residual = cv2.absdiff(gray, blurred)
 
         res_mean = np.mean(residual)
-        res_std = np.std(residual)
 
-        # Real faces have a balanced residual distribution (neither zero nor extreme synthetic noise)
-        # Deepfakes often have either very low residual (oversmoothed skin) or high noisy patches
-        if res_mean < 1.5:  # Over-smoothed
-            smoothing_score = 0.85
-        elif res_mean > 12.0:  # Excessive high-frequency noise
-            smoothing_score = 0.80
+        # Real camera portraits typically exhibit residual means between 0.5 and 7.0
+        # Extreme synthetic over-smoothing (flat cartoon/avatar fills) has near-zero residual (< 0.20)
+        # Extreme generative adversarial noise or diffusion residue exceeds 15.0
+        if res_mean < 0.20:
+            smoothing_score = 0.75  # Unnatural completely flat synthetic fill
+        elif res_mean <= 7.0:
+            smoothing_score = float(0.10 + 0.15 * (res_mean / 7.0))  # Natural camera skin texture
         else:
-            smoothing_score = float(abs(res_mean - 4.5) / 7.0)
+            smoothing_score = float(np.clip(0.25 + (res_mean - 7.0) / 10.0 * 0.65, 0.25, 0.90))
 
         score = float(np.clip(smoothing_score, 0.05, 0.95))
         return score

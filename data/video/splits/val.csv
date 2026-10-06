@@ -1,0 +1,20 @@
+video_path,label,source,identity_id,manipulation_type,dataset_name,split
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.06.11 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.06.11 PM.mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 3.17.57 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 3.17.57 PM.mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.06.12 PM (1).mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.06.12 PM (1).mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.04.42 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.04.42 PM.mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.06.15 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.06.15 PM.mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.06.09 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.06.09 PM.mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.06.10 PM (1).mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.06.10 PM (1).mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 3.17.57 PM (1).mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 3.17.57 PM (1).mp4,none,local_video_dataset,val
+data/video/raw/real\WhatsApp Video 2026-10-03 at 4.04.47 PM.mp4,0,authentic_recording,WhatsApp Video 2026-10-03 at 4.04.47 PM.mp4,none,local_video_dataset,val
+data/video/raw/fake\gemini_generated_video_9be7001a.mp4,1,manipulated_video,gemini,deepfake,local_video_dataset,val
+data/video/raw/fake\gemini_generated_video_c19f9762.mp4,1,manipulated_video,gemini,deepfake,local_video_dataset,val
+data/video/raw/fake\138112-768324058_medium.mp4,1,manipulated_video,138112-768324058,deepfake,local_video_dataset,val
+data/video/raw/fake\326213_medium.mp4,1,manipulated_video,326213,deepfake,local_video_dataset,val
+data/video/raw/fake\44639-439413049_medium.mp4,1,manipulated_video,44639-439413049,deepfake,local_video_dataset,val
+data/video/raw/fake\62826-505080387_medium.mp4,1,manipulated_video,62826-505080387,deepfake,local_video_dataset,val
+data/video/raw/fake\357293_medium.mp4,1,manipulated_video,357293,deepfake,local_video_dataset,val
+data/video/raw/fake\61699-500316062_medium.mp4,1,manipulated_video,61699-500316062,deepfake,local_video_dataset,val
+data/video/raw/fake\35585-407701414_medium.mp4,1,manipulated_video,35585-407701414,deepfake,local_video_dataset,val
+data/video/raw/fake\gemini.mp4,1,manipulated_video,gemini.mp4,deepfake,local_video_dataset,val

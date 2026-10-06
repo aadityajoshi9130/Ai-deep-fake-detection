@@ -1,0 +1,30 @@
+# Experiment 4: Perturbation Stress Testing & Robustness Benchmark
+# Status: FRAMEWORK READY — NOT RUN (Awaiting labeled dataset ingestion)
+
+experiment:
+  id: "EXP-04-ROBUSTNESS"
+  name: "Perturbation Resilience Stress Testing"
+  objective: "Measure model class-flip rate and score degradation under post-processing distortions."
+
+perturbation_suite:
+  - name: "jpeg_compression"
+    parameters:
+      qualities: [90, 75, 50, 30]
+
+  - name: "spatial_downscaling"
+    parameters:
+      scale_factors: [0.80, 0.60, 0.40]
+
+  - name: "gaussian_blur"
+    parameters:
+      kernel_sizes: [[3, 3], [5, 5], [7, 7]]
+      sigmas: [0.5, 1.0, 1.5]
+
+  - name: "additive_gaussian_noise"
+    parameters:
+      stds: [5.0, 10.0, 20.0]
+
+evaluation_metrics:
+  - "category_flip_rate"
+  - "mean_absolute_score_delta"
+  - "robustness_index"

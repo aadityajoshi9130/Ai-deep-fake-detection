@@ -53,3 +53,30 @@ def test_stability_service_evaluation():
     res_unstable = StabilityService.evaluate_image_stability(img, unstable_predictor)
     assert res_unstable.status == "UNSTABLE"
     assert res_unstable.is_stable is False
+
+
+def test_src_tri_view_fusion_contract():
+    """Verify new src.fusion.TriViewFusion output dictionary and prototype weights."""
+    from src.fusion import TriViewFusion
+    fusion = TriViewFusion()
+
+    # Low anomaly
+    out_real = fusion.fuse(spatial_score=0.15, frequency_score=0.20, is_video=False)
+    d_real = out_real.to_dict()
+    assert d_real["prediction"] == "AUTHENTIC"
+    assert d_real["label"] == "authentic"
+    assert d_real["weights_status"] == "PROTOTYPE FUSION WEIGHTS"
+    assert d_real["confidence_status"] == "uncalibrated_heuristic"
+    assert d_real["calibrated_confidence"] is None
+
+    # High anomaly
+    out_fake = fusion.fuse(spatial_score=0.85, frequency_score=0.80, temporal_score=0.90, is_video=True)
+    d_fake = out_fake.to_dict()
+    assert d_fake["prediction"] == "NON-AUTHENTIC"
+    assert d_fake["label"] == "non_authentic"
+    assert "temporal" in d_fake["available_streams"]
+    assert d_fake["fusion_weights"]["temporal"] == 0.35
+
+    # Ambiguous intermediate zone
+    out_inconclusive = fusion.fuse(spatial_score=0.50, frequency_score=0.48, is_video=False)
+    assert out_inconclusive.prediction == "INCONCLUSIVE"

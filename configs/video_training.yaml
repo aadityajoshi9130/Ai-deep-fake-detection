@@ -1,0 +1,61 @@
+# DeepGuard AI - Video Deepfake Detection Model Training Configuration
+# Hardware target: AMD Ryzen 6-core CPU / 16GB RAM (CPU-compatible execution)
+
+dataset:
+  raw_dir: "data/video/raw"
+  real_dir: "data/video/raw/real"
+  fake_dir: "data/video/raw/fake"
+  splits_dir: "data/video/splits"
+  train_split: "data/video/splits/train.csv"
+  val_split: "data/video/splits/val.csv"
+  test_split: "data/video/splits/test.csv"
+
+preprocessing:
+  frame_size: [224, 224]           # [height, width]
+  sequence_length: 12              # Consecutive frames per temporal window
+  num_bursts_per_video: 2          # Sample 2 temporal bursts across video duration
+  target_fps: 15.0                 # Effective sampling rate within a burst
+  face_detection_margin: 0.25      # Contextual border around face
+  face_detector: "opencv_yunet"
+
+augmentation:
+  enabled: true
+  horizontal_flip_prob: 0.5
+  brightness_jitter: 0.15
+  contrast_jitter: 0.15
+  compression_simulation_prob: 0.3 # Simulate JPEG/video block compression
+
+model:
+  name: "ResNet18_TemporalGRU"
+  backbone: "resnet18"
+  pretrained_spatial_weights: "checkpoints/resnet18_calibrated.pth"
+  freeze_backbone_layers: 6        # Freeze early conv layers, fine-tune later blocks
+  feature_dim: 128
+  temporal_model: "bi_gru"
+  hidden_dim: 64
+  num_temporal_layers: 2
+  dropout: 0.35
+  num_classes: 1                   # Binary classification (Real: 0, Fake: 1)
+
+training:
+  batch_size: 4                    # Fits 11 train videos across 3 mini-batches
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  epochs: 15
+  optimizer: "AdamW"
+  scheduler: "CosineAnnealingLR"
+  early_stopping_patience: 4
+  min_delta: 0.005
+  class_weighting: true            # Automatically adjust for Real vs Fake imbalance
+  random_seed: 42
+  device: "cpu"                    # Default to CPU; supports "cuda" if available
+
+aggregation:
+  method: "mean_probability"       # Options: mean_probability, median_probability, max_anomaly
+
+checkpoints:
+  output_dir: "models/video"
+  best_checkpoint: "models/video/best_model.pt"
+  last_checkpoint: "models/video/last_model.pt"
+  history_file: "models/video/training_history.json"
+  config_file: "models/video/config.json"

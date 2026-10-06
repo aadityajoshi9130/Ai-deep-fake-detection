@@ -67,3 +67,49 @@ def test_api_image_upload_and_status():
     status_data = status_resp.json()
     assert status_data["job_id"] == job_id
     assert status_data["status"] in ["queued", "processing", "completed"]
+
+
+def test_privacy_policy_page():
+    """Verify /privacy-policy serves the Privacy Policy."""
+    response = client.get("/privacy-policy")
+    assert response.status_code == 200
+    assert "Privacy Policy" in response.text
+    assert "DeepGuard AI" in response.text
+
+
+def test_terms_page():
+    """Verify /terms serves the Terms and Conditions."""
+    response = client.get("/terms")
+    assert response.status_code == 200
+    assert "Terms and Conditions" in response.text
+
+
+def test_robots_and_sitemap():
+    """Verify /robots.txt and /sitemap.xml endpoints."""
+    robots_resp = client.get("/robots.txt")
+    assert robots_resp.status_code == 200
+    assert "User-agent:" in robots_resp.text
+
+    sitemap_resp = client.get("/sitemap.xml")
+    assert sitemap_resp.status_code == 200
+    assert "<urlset" in sitemap_resp.text
+
+
+def test_custom_404_handler():
+    """Verify 404 handling: branded HTML for pages, JSON for /api/."""
+    html_resp = client.get("/non-existent-page")
+    assert html_resp.status_code == 404
+    assert "Page not found" in html_resp.text
+
+    api_resp = client.get("/api/v1/non-existent-endpoint")
+    assert api_resp.status_code == 404
+    assert api_resp.json() == {"detail": "Not Found"}
+
+
+def test_security_headers():
+    """Verify production security headers are attached to responses."""
+    response = client.get("/")
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert "default-src" in response.headers.get("content-security-policy", "")
+

@@ -58,7 +58,18 @@ accompanied by explainable visual heatmaps, frequency spectra, and stability rat
 
 ## 🚀 3. Quickstart Guide
 
-### 3.1 Install Dependencies
+### 3.1 One-Click Windows Launch (Recommended for Any Computer)
+Simply double-click or run:
+```cmd
+run.bat
+```
+This automatically:
+- Detects Python on your system (`python` or `py`).
+- Creates and activates an isolated virtual environment (`venv`).
+- Automatically installs missing dependencies from `requirements.txt`.
+- Starts the platform and opens the Cyber-Forensics Web UI in your browser (`http://localhost:8000`).
+
+### 3.2 Manual Setup & Installation
 ```bash
 pip install -r requirements.txt
 ```

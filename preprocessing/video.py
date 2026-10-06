@@ -158,3 +158,75 @@ class VideoPreprocessor:
             cap.release()
 
         return frames
+
+    @staticmethod
+    def sample_temporal_bursts(
+        file_path: str,
+        num_bursts: int = 3,
+        burst_len: int = 10,
+    ) -> List[List[SampledFrame]]:
+        """Sample consecutive bursts of adjacent frames at native video FPS.
+        
+        Evaluates true inter-frame physical motion without time-skip distortion across video cuts.
+        """
+        valid, msg = VideoPreprocessor.validate_file(file_path)
+        if not valid:
+            raise ValueError(msg)
+
+        cap = cv2.VideoCapture(file_path)
+        if not cap.isOpened():
+            raise ValueError(f"Could not open video: {file_path}")
+
+        bursts: List[List[SampledFrame]] = []
+        try:
+            video_fps = cap.get(cv2.CAP_PROP_FPS)
+            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            if video_fps <= 0:
+                video_fps = 30.0
+
+            if total_frames <= burst_len:
+                # Video is short: sample all frames in a single burst
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                single_burst: List[SampledFrame] = []
+                idx = 0
+                while True:
+                    ret, frame_bgr = cap.read()
+                    if not ret:
+                        break
+                    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+                    single_burst.append(
+                        SampledFrame(frame_index=idx, timestamp_sec=round(idx / video_fps, 2), image_rgb=rgb)
+                    )
+                    idx += 1
+                if len(single_burst) >= 2:
+                    bursts.append(single_burst)
+                return bursts
+
+            # Calculate burst starting points (e.g. 15%, 50%, 80% through video)
+            start_ratios = [0.20, 0.50, 0.80] if num_bursts == 3 else np.linspace(0.15, 0.85, num_bursts)
+            start_indices = [int(total_frames * r) for r in start_ratios]
+
+            for s_idx in start_indices:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, s_idx)
+                b_frames: List[SampledFrame] = []
+                for step in range(burst_len):
+                    curr_idx = s_idx + step
+                    if curr_idx >= total_frames:
+                        break
+                    ret, frame_bgr = cap.read()
+                    if not ret or frame_bgr is None:
+                        break
+                    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+                    b_frames.append(
+                        SampledFrame(
+                            frame_index=curr_idx,
+                            timestamp_sec=round(curr_idx / video_fps, 2),
+                            image_rgb=rgb,
+                        )
+                    )
+                if len(b_frames) >= 2:
+                    bursts.append(b_frames)
+        finally:
+            cap.release()
+
+        return bursts

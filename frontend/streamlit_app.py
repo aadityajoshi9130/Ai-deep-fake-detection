@@ -30,76 +30,78 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Custom Cyber-Forensics CSS
+# Custom Figma-Aligned CSS
 st.markdown("""
 <style>
     /* Dark cyber-forensics theme */
     .stApp {
-        background-color: #0b0f19;
-        color: #e2e8f0;
+        background-color: #0c1017;
+        color: #f8fafc;
+        font-family: 'Inter', -apple-system, sans-serif;
     }
     
-    /* Neon glow headers */
+    /* Clean Figma headers */
+    .brand-tag {
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    
     .brand-title {
-        font-size: 2.4rem;
+        font-size: 2.2rem;
         font-weight: 800;
-        letter-spacing: -0.03em;
-        background: linear-gradient(135deg, #00f2fe 0%, #4facfe 50%, #00e676 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        letter-spacing: -0.025em;
+        color: #f8fafc;
         margin-bottom: 0.2rem;
     }
     
     .brand-subtitle {
         color: #94a3b8;
-        font-size: 1.05rem;
+        font-size: 1rem;
         margin-bottom: 1.5rem;
     }
     
-    /* Glassmorphic cards */
+    /* Figma cards */
     .forensic-card {
-        background: rgba(18, 24, 38, 0.75);
-        border: 1px solid rgba(79, 172, 254, 0.2);
-        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border-radius: 12px;
-        padding: 1.25rem;
+        background: #11161f;
+        border: 1px solid #1a2332;
+        border-radius: 16px;
+        padding: 1.5rem;
         margin-bottom: 1rem;
     }
 
     .verdict-fake {
-        background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(185, 28, 28, 0.05) 100%);
+        background: #11161f;
         border: 1px solid rgba(239, 68, 68, 0.4);
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
+        border-radius: 16px;
+        padding: 1.75rem;
     }
 
     .verdict-real {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%);
-        border: 1px solid rgba(16, 185, 129, 0.4);
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
+        background: #11161f;
+        border: 1px solid rgba(25, 211, 181, 0.4);
+        border-radius: 16px;
+        padding: 1.75rem;
     }
 
     .verdict-inconclusive {
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.05) 100%);
+        background: #11161f;
         border: 1px solid rgba(245, 158, 11, 0.4);
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
+        border-radius: 16px;
+        padding: 1.75rem;
     }
 
     .verdict-heading {
-        font-size: 2.2rem;
+        font-size: 2rem;
         font-weight: 800;
+        letter-spacing: -0.02em;
         margin-bottom: 0.3rem;
     }
 
     .verdict-sub {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         color: #cbd5e1;
     }
 
@@ -126,13 +128,14 @@ image_service, video_service = get_services()
 # App Header
 col_header, col_status = st.columns([3, 1])
 with col_header:
-    st.markdown('<div class="brand-title">🛡️ DeepGuard AI</div>', unsafe_allow_html=True)
-    st.markdown('<div class="brand-subtitle">AI-Powered Deepfake Detection Platform • Tri-View Evidence Fusion (Spatial + Temporal + Frequency)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="brand-tag">DEEPGUARD AI FORENSIC LAB</div>', unsafe_allow_html=True)
+    st.markdown('<div class="brand-title">DeepGuard AI</div>', unsafe_allow_html=True)
+    st.markdown('<div class="brand-subtitle">Tri-View Evidence Fusion (Spatial + Temporal + Frequency) • Prediction Stability Verification</div>', unsafe_allow_html=True)
 
 with col_status:
     st.markdown("""
-    <div style="text-align: right; padding-top: 10px;">
-        <span style="background: rgba(0, 230, 118, 0.15); color: #00e676; border: 1px solid #00e676; padding: 4px 10px; border-radius: 16px; font-size: 0.8rem;">
+    <div style="text-align: right; padding-top: 15px;">
+        <span style="background: rgba(25, 211, 181, 0.12); color: #2dd4bf; border: 1px solid rgba(25, 211, 181, 0.3); padding: 5px 14px; border-radius: 9999px; font-size: 0.85rem; font-weight: 600;">
             ● Tri-View Engine Active
         </span>
     </div>
@@ -260,36 +263,69 @@ if target_file_path and os.path.exists(target_file_path):
             st.success(f"Forensic analysis completed in {elapsed}s.")
 
             # -------------------------------------------------------------
-            # 1. Executive Verdict Banner
+            # 1. Executive Verdict Banner & 3-Class Decision Hierarchy
             # -------------------------------------------------------------
             pred = results["prediction"]
-            conf_str = results["confidence_percentage"]
             label = results["label"]
+            raw_score = results.get("raw_score", results.get("analysis", {}).get("composite", 0.5))
+            cal_conf = results.get("calibrated_confidence")
+            conf_status = results.get("confidence_status", "UNAVAILABLE — MODEL UNCALIBRATED (RAW MODEL SCORE DISPLAYED)")
+            category = results.get("decision_category", "NON-AUTHENTIC" if label == "fake" else ("AUTHENTIC" if label == "real" else "INCONCLUSIVE"))
+            sub_category = results.get("sub_category")
 
             if label == "fake":
                 card_class = "verdict-fake"
                 color_hex = "#ef4444"
                 icon = "⚠️"
+                badge_bg = "rgba(239, 68, 68, 0.2)"
             elif label == "real":
                 card_class = "verdict-real"
                 color_hex = "#10b981"
                 icon = "✅"
+                badge_bg = "rgba(16, 185, 129, 0.2)"
             else:
                 card_class = "verdict-inconclusive"
                 color_hex = "#f59e0b"
                 icon = "❓"
+                badge_bg = "rgba(245, 158, 11, 0.2)"
+
+            # Sub-category badge HTML if available
+            sub_cat_badge = ""
+            if sub_category:
+                sub_cat_badge = f"""
+                <div style="margin-top: 8px;">
+                    <span style="background: rgba(147, 51, 234, 0.25); color: #c084fc; border: 1px solid #a855f7; padding: 4px 12px; border-radius: 9999px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase;">
+                        Sub-Classification: {sub_category}
+                    </span>
+                </div>
+                """
+
+            face_meta = results.get("face_metadata", {})
+            face_detector_tag = face_meta.get("detector_used", "Central ROI Fallback" if results.get("evidence", {}).get("is_fallback_face") else "OpenCV Haar")
+            alignment_tag = face_meta.get("alignment_status", "Standard")
+            tilt_angle = face_meta.get("tilt_angle", 0.0)
 
             st.markdown(f"""
             <div class="{card_class}">
+                <div style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px;">
+                    Primary Decision Category
+                </div>
                 <div class="verdict-heading" style="color: {color_hex};">
-                    {icon} {pred.upper()}
+                    {icon} {category}
                 </div>
-                <div class="verdict-sub">
-                    Model Confidence: <strong>{conf_str}</strong> • Calibrated Tri-View Evidence
+                {sub_cat_badge}
+                <div class="verdict-sub" style="margin-top: 10px;">
+                    Raw Fusion Anomaly Score: <strong>{raw_score:.3f}</strong> / 1.000
                 </div>
-                <p style="margin-top: 10px; font-size: 0.95rem; color: #94a3b8;">
+                <div style="margin-top: 6px; font-size: 0.82rem; color: #cbd5e1; background: rgba(0, 0, 0, 0.25); display: inline-block; padding: 4px 12px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.2);">
+                    ⚠️ Calibration Status: <em>{conf_status}</em>
+                </div>
+                <p style="margin-top: 12px; font-size: 0.95rem; color: #94a3b8;">
                     {results['summary_explanation']}
                 </p>
+                <div style="margin-top: 10px; font-size: 0.78rem; color: #64748b;">
+                    Face Preprocessing: <code>{face_detector_tag}</code> • Alignment: <code>{alignment_tag}</code> (tilt: {tilt_angle:.1f}°)
+                </div>
             </div>
             """, unsafe_allow_html=True)
 

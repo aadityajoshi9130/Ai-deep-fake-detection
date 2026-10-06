@@ -59,9 +59,16 @@ class PredictionResultSchema(BaseModel):
     media_type: str
     prediction: str = Field(..., description="Possibly Fake, Inconclusive, or Authentic / Real")
     label: str = Field(..., description="fake, real, or inconclusive")
-    confidence: float = Field(..., description="Calibrated model confidence")
+    confidence: float = Field(..., description="Calibrated model confidence or raw score")
     confidence_percentage: str
+    raw_score: Optional[float] = Field(None, description="Raw uncalibrated fusion anomaly score [0.0, 1.0]")
+    calibrated_confidence: Optional[float] = Field(None, description="Calibrated confidence if temperature scaling applied, null if uncalibrated")
+    confidence_status: Optional[str] = Field("UNAVAILABLE — MODEL UNCALIBRATED (RAW MODEL SCORE DISPLAYED)", description="Status of calibration")
+    decision_category: Optional[str] = Field(None, description="AUTHENTIC, NON-AUTHENTIC, or INCONCLUSIVE")
+    sub_category: Optional[str] = Field(None, description="AI-GENERATED / SYNTHETIC or MORPHED / MANIPULATED")
     analysis: TriViewScores
     stability: StabilityOutput
     evidence: EvidenceSchema
+    timeline: Optional[List[Dict[str, Any]]] = None
+    suspicious_frames: Optional[List[SuspiciousFrameSchema]] = None
     summary_explanation: str
