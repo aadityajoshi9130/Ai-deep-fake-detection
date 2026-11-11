@@ -154,10 +154,3 @@ deepguard-ai/
 ```
 
 ---
-
-## 🎓 7. Technical Seminar Presentation Guide
-
-When presenting DeepGuard AI:
-1. **Highlight the Research Gap**: Previous solutions test either spatial artifacts or frequency artifacts in isolation. DeepGuard AI unifies all three (Spatial + Temporal + Frequency).
-2. **Demonstrate Explainability**: Show that clicking on suspicious frames reveals the exact forensic trigger (e.g., optical flow motion flicker or boundary blending seam).
-3. **Demonstrate Stability**: Explain that perturbation testing (compressing or resizing) checks whether the model's confidence collapses or remains robust under real-world social media degradation.
