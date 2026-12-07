@@ -184,8 +184,10 @@ deepguard-ai/
 
 ---
 
+
 ## 🔎 7. Using Analysis Features
 
 1. **Review evidence streams**: Compare spatial, temporal, and frequency analysis alongside the combined result.
 2. **Inspect visual evidence**: Review heatmaps and suspicious video frames to understand which regions or timestamps contributed to the analysis.
 3. **Check prediction stability**: Compare results across supported resizing and compression variants to see how input changes affect the output.
+```
