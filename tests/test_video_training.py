@@ -8,7 +8,9 @@ import pytest
 import torch
 
 from src.models.video_detector import VideoDeepfakeDetector, TemporalAttention
+from src.data.video_dataset import VideoSequenceDataset
 from scripts.prepare_video_splits import prepare_video_splits
+from training.train_video_model import run_training
 
 
 def test_video_detector_architecture_and_output_shapes():
@@ -40,6 +42,23 @@ def test_temporal_attention_mechanism():
     assert pooled.shape == (3, 64)
     assert weights.shape == (3, 10)
     assert torch.allclose(weights.sum(dim=-1), torch.ones(3), atol=1e-5)
+
+
+def test_video_dataset_fails_on_missing_media_instead_of_using_black_frames(tmp_path):
+    split = tmp_path / "train.csv"
+    pd.DataFrame([{"video_path": str(tmp_path / "missing.mp4"), "label": "real"}]).to_csv(
+        split, index=False
+    )
+    dataset = VideoSequenceDataset(str(split), sequence_length=3)
+    with pytest.raises(FileNotFoundError, match="missing"):
+        dataset[0]
+
+
+def test_video_training_refuses_incomplete_splits_before_creating_run(tmp_path):
+    output_dir = tmp_path / "run"
+    with pytest.raises(FileNotFoundError, match="Demo video splits are incomplete"):
+        run_training(split_dir=str(tmp_path), output_dir=str(output_dir))
+    assert not output_dir.exists()
 
 
 def test_prepare_video_splits_identity_grouping_and_exclusion():

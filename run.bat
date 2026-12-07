@@ -64,7 +64,7 @@ if exist "%~dp0venv\Scripts\activate.bat" (
 
 :CHECK_DEPS
 echo [INFO] Checking dependencies...
-"%PYTHON_EXE%" -c "import fastapi, uvicorn, PIL, cv2" >nul 2>nul
+"%PYTHON_EXE%" -c "import fastapi, uvicorn, PIL, cv2, torch, torchvision" >nul 2>nul
 if %errorlevel% neq 0 (
     echo [INFO] Installing required dependencies from requirements.txt...
     echo [INFO] This only happens once and may take a couple of minutes. Please wait...
@@ -87,21 +87,26 @@ if %errorlevel% neq 0 (
 :: -----------------------------------------------------------------------------
 echo.
 echo ===============================================================================
-echo  Application is starting!
-echo  URL:             http://localhost:8000
-echo  API Docs:        http://localhost:8000/docs
-echo  (Press Ctrl+C in this window anytime to stop the server)
+echo  DEEPGUARD AI -- SERVER STARTING
 echo ===============================================================================
+echo  Local URL:       http://localhost:8000
+echo  Local API Docs:  http://localhost:8000/docs
 echo.
+echo  Network URL:     http://10.166.205.203:8000
+echo  Network API Docs:http://10.166.205.203:8000/docs
+echo.
+echo  Keep this window open while using the application.
+echo  Press Ctrl+C to stop the server.
+echo ===============================================================================
 
-:: Automatically open browser after 2 seconds
+:: Automatically open browser on this computer
 start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:8000"
 
-:: Start FastAPI & Web Interface
-"%PYTHON_EXE%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+:: Start FastAPI and allow network connections
+"%PYTHON_EXE%" -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 if %errorlevel% neq 0 (
     echo.
-    echo [INFO] Server stopped.
+    echo [ERROR] Server stopped unexpectedly.
     pause
 )

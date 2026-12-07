@@ -1,6 +1,12 @@
 import os
 import sys
+import logging
 from pathlib import Path
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 # Add project root to sys.path
 PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
@@ -15,6 +21,7 @@ from backend.api.upload import router as upload_router
 from backend.api.analysis import router as analysis_router
 from backend.api.reports import router as reports_router
 from backend.api.history import router as history_router
+from backend.api.status import router as status_router
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -82,6 +89,7 @@ app.include_router(upload_router, prefix=API_V1_PREFIX, tags=["Media Upload"])
 app.include_router(analysis_router, prefix=API_V1_PREFIX, tags=["Analysis"])
 app.include_router(reports_router, prefix=API_V1_PREFIX, tags=["Reports"])
 app.include_router(history_router, prefix=API_V1_PREFIX, tags=["History"])
+app.include_router(status_router, prefix=API_V1_PREFIX, tags=["Dataset and Model Status"])
 
 # Static directory
 FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")

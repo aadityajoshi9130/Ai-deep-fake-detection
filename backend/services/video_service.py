@@ -4,6 +4,7 @@ frequency spectra, Tri-View evidence fusion, and stability testing.
 """
 
 from typing import Any, Callable, Dict, List, Optional
+import time
 import numpy as np
 
 from preprocessing.video import VideoPreprocessor, VideoMetadata, SampledFrame
@@ -27,7 +28,20 @@ class VideoAnalysisService:
         self.spatial_detector = SpatialDetector()
         self.temporal_detector = TemporalDetector()
         self.frequency_detector = FrequencyDetector()
-        self.fusion_engine = TriViewFusionEngine()
+        self.fusion_engine = TriViewFusionEngine(
+            video_weights={
+                "spatial": settings.VIDEO_SPATIAL_WEIGHT,
+                "temporal": settings.VIDEO_TEMPORAL_WEIGHT,
+                "frequency": settings.VIDEO_FREQUENCY_WEIGHT,
+            },
+            image_weights={
+                "spatial": settings.IMAGE_SPATIAL_WEIGHT,
+                "temporal": 0.0,
+                "frequency": settings.IMAGE_FREQUENCY_WEIGHT,
+            },
+            fake_threshold=settings.FAKE_THRESHOLD,
+            real_threshold=settings.AUTHENTIC_THRESHOLD,
+        )
 
     def analyze_video(
         self,
@@ -36,6 +50,8 @@ class VideoAnalysisService:
         progress_callback: Optional[Callable[[int, str], None]] = None,
     ) -> Dict[str, Any]:
         """Execute complete video analysis pipeline with stage-based progress reporting."""
+        started_at = time.perf_counter()
+
         def update_progress(pct: int, msg: str):
             if progress_callback:
                 progress_callback(pct, msg)
@@ -183,17 +199,25 @@ class VideoAnalysisService:
             drift_score=temporal_res.drift_score,
         )
 
-        # 10. Stability Check on representative frame
-        update_progress(97, "Testing video prediction stability under compression...")
-        rep_frame = raw_frames_rgb[0]
-        def predict_rep_variant(img: np.ndarray) -> Dict[str, float]:
-            sub_face = self.face_detector.get_primary_face(img).aligned_crop
-            sub_s = self.spatial_detector.analyze_crop(sub_face).spatial_score
-            sub_f = self.frequency_detector.analyze_crop(sub_face).frequency_score
+        # 10. Stability Check across the complete sampled sequence
+        update_progress(97, "Testing video stability across resize, compression, and brightness...")
+        def predict_video_variant(frames: List[np.ndarray]) -> Dict[str, float]:
+            variant_crops = [
+                self.face_detector.get_primary_face(frame).aligned_crop for frame in frames
+            ]
+            sub_s = float(np.mean([
+                self.spatial_detector.analyze_crop(crop).spatial_score
+                for crop in variant_crops
+            ]))
+            sub_f = float(np.mean([
+                self.frequency_detector.analyze_crop(crop).frequency_score
+                for crop in variant_crops
+            ]))
+            sub_temporal = self.temporal_detector.analyze_sequence(variant_crops).temporal_score
             sub_fuse = self.fusion_engine.fuse(
                 spatial_score=sub_s,
                 frequency_score=sub_f,
-                temporal_score=video_temporal_score,
+                temporal_score=sub_temporal,
                 is_video=True,
             )
             return {
@@ -202,9 +226,11 @@ class VideoAnalysisService:
                 "confidence": sub_fuse.confidence,
             }
 
-        stability_res: StabilityResult = StabilityService.evaluate_image_stability(
-            image_rgb=rep_frame,
-            predict_fn=predict_rep_variant,
+        stability_res: StabilityResult = StabilityService.evaluate_video_stability(
+            frames_rgb=raw_frames_rgb,
+            predict_fn=predict_video_variant,
+            stable_threshold=settings.STABILITY_DELTA_STABLE,
+            unstable_threshold=settings.STABILITY_DELTA_MODERATE,
         )
 
         update_progress(100, "Analysis complete")
@@ -221,16 +247,16 @@ class VideoAnalysisService:
         elif composite_score <= settings.AUTHENTIC_THRESHOLD:
             user_verdict = "Likely Real"
             verdict_label = "real"
-            confidence_val = round((1.0 - composite_score) * 100, 1)
-            confidence_pct = f"{confidence_val}%"
-            conf_status = "Authentic indicators: Nominal visual, motion, and frequency metrics"
+            confidence_val = round(fusion_res.confidence * 100, 1)
+            confidence_pct = fusion_res.confidence_percentage
+            conf_status = "Uncalibrated fusion score; not a probability."
             why_explanation = "Natural facial movement continuity and consistent temporal dynamics observed across frames."
         elif composite_score >= settings.FAKE_THRESHOLD:
             user_verdict = "Possibly Fake"
             verdict_label = "fake"
-            confidence_val = round(composite_score * 100, 1)
-            confidence_pct = f"{confidence_val}%"
-            conf_status = "Anomalous indicators: Elevated manipulation metrics detected"
+            confidence_val = round(fusion_res.confidence * 100, 1)
+            confidence_pct = fusion_res.confidence_percentage
+            conf_status = "Uncalibrated fusion score; not a probability."
             if video_temporal_score > 0.5:
                 why_explanation = "Strong temporal inconsistency detected across facial frames."
             elif video_spatial_score > 0.5:
@@ -242,7 +268,7 @@ class VideoAnalysisService:
             verdict_label = "inconclusive"
             confidence_val = None
             confidence_pct = None
-            conf_status = "Inconclusive: Motion and texture metrics did not cross confidence threshold"
+            conf_status = "Uncalibrated fusion score; not a probability."
             why_explanation = "Multi-stream evidence was ambiguous and did not cross the confidence thresholds."
 
         # Plain language explanations
@@ -272,7 +298,8 @@ class VideoAnalysisService:
             "confidence": confidence_val,
             "confidence_percentage": confidence_pct,
             "raw_score": round(composite_score, 4),
-            "calibrated_confidence": confidence_val,
+            "calibrated_confidence": None,
+            "score_type": "uncalibrated_anomaly_score",
             "confidence_status": conf_status,
             "decision_category": user_verdict,
             "why_explanation": why_explanation,
@@ -319,6 +346,8 @@ class VideoAnalysisService:
                 "max_delta": stability_res.max_delta,
                 "recommendation": stability_res.recommendation,
                 "explanation": stability_explanation,
+                "method": stability_res.method,
+                "thresholds": stability_res.thresholds,
                 "variants": [
                     {
                         "variant": v.variant_name,
@@ -366,6 +395,8 @@ class VideoAnalysisService:
             ],
             "summary_explanation": fusion_res.summary_explanation,
             "what_this_means": what_this_means,
+            "processing_time_seconds": round(time.perf_counter() - started_at, 4),
+            "explanation_method": "Grad-CAM for per-frame fake-class logits",
             "technical_details": {
                 "optical_flow_method": "Gunnar Farneback Dense Flow",
                 "jitter_score": round(temporal_res.jitter_score, 4),
@@ -381,6 +412,15 @@ class VideoAnalysisService:
                     "temporal": settings.VIDEO_TEMPORAL_WEIGHT,
                     "frequency": settings.VIDEO_FREQUENCY_WEIGHT,
                 },
+                "temporal_attention": [
+                    {
+                        "frame_index": frame_indices[index],
+                        "timestamp_sec": timestamps[index],
+                        "weight": round(weight, 5),
+                    }
+                    for index, weight in enumerate(temporal_res.attention_weights or [])
+                    if index < len(frame_indices)
+                ],
             },
             # In-memory assets for visual rendering
             "vis_assets": {

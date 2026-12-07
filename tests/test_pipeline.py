@@ -12,6 +12,7 @@ from src.fusion import TriViewFusion
 from src.evaluation import ForensicMetrics, ExpectedCalibrationError
 from backend.services.image_service import ImageAnalysisService
 from backend.services.video_service import VideoAnalysisService
+from preprocessing.face import FaceDetectionResult
 
 
 def test_model_factory_and_tensor_contracts():
@@ -26,15 +27,15 @@ def test_model_factory_and_tensor_contracts():
 
 
 def test_image_pipeline_end_to_end_on_fixture():
-    """Verify end-to-end image service on authentic test sample."""
-    sample_path = "samples/sample_authentic.jpg"
+    """Verify end-to-end image service on a labeled local face sample."""
+    sample_path = "data/raw/real/person_01_authentic_v1.jpg"
     assert os.path.exists(sample_path)
 
     img_bgr = cv2.imread(sample_path)
     img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
     service = ImageAnalysisService()
-    res = service.analyze_image(img_rgb, media_name="sample_authentic.jpg")
+    res = service.analyze_image(img_rgb, media_name="sample-authentic.jpg")
 
     assert "prediction" in res
     assert "analysis" in res
@@ -43,6 +44,84 @@ def test_image_pipeline_end_to_end_on_fixture():
     assert res["analysis"]["spatial"] is not None
     assert res["analysis"]["frequency"] is not None
     assert res["analysis"]["temporal"] is None  # Image mode
+
+
+def test_image_without_reliably_detected_face_returns_unavailable_evidence(monkeypatch):
+    """Do not assign fallback crops fixed forensic scores or a decisive verdict."""
+    service = ImageAnalysisService()
+    fallback_crop = np.zeros((224, 224, 3), dtype=np.uint8)
+    fallback = FaceDetectionResult(
+        bbox=(0, 0, 224, 224),
+        confidence=0.50,
+        face_crop=fallback_crop,
+        aligned_crop=fallback_crop,
+        is_fallback=True,
+        fallback_status=True,
+    )
+    monkeypatch.setattr(service.face_detector, "detect_faces", lambda *_args, **_kwargs: [fallback])
+    monkeypatch.setattr(
+        service.spatial_detector,
+        "analyze_crop",
+        lambda *_args, **_kwargs: pytest.fail("Spatial inference must not run without a reliable face."),
+    )
+
+    result = service.analyze_image(
+        np.zeros((224, 224, 3), dtype=np.uint8),
+        diagnostic_context={"request_id": "no-face-test"},
+    )
+
+    assert result["label"] == "inconclusive"
+    assert result["raw_score"] is None
+    assert result["analysis"]["spatial"] is None
+    assert result["checks"]["visual"]["score"] is None
+    assert result["checks"]["pattern"]["score"] is None
+    assert result["evidence"]["face_detected"] is False
+    assert result["inconclusive_reason"]
+
+
+def test_image_stability_becomes_unavailable_when_variant_loses_face(monkeypatch):
+    """Keep a valid base result when a transformed variant lacks a reliable face."""
+    sample_path = "data/raw/real/person_01_authentic_v1.jpg"
+    assert os.path.exists(sample_path)
+
+    img_bgr = cv2.imread(sample_path)
+    img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    service = ImageAnalysisService()
+    face_crop = cv2.resize(img_rgb[40:200, 40:200], (224, 224))
+    usable_face = FaceDetectionResult(
+        bbox=(40, 40, 160, 160),
+        confidence=0.90,
+        face_crop=face_crop,
+        aligned_crop=face_crop,
+        is_fallback=False,
+        fallback_status=False,
+    )
+    fallback_face = FaceDetectionResult(
+        bbox=(0, 0, 224, 224),
+        confidence=0.50,
+        face_crop=face_crop,
+        aligned_crop=face_crop,
+        is_fallback=True,
+        fallback_status=True,
+    )
+    detection_calls = 0
+
+    def detect_faces(*_args, **_kwargs):
+        nonlocal detection_calls
+        detection_calls += 1
+        return [usable_face] if detection_calls == 1 else [fallback_face]
+
+    monkeypatch.setattr(service.face_detector, "detect_faces", detect_faces)
+    result = service.analyze_image(
+        img_rgb,
+        diagnostic_context={"request_id": "stability-no-face-variant"},
+    )
+
+    assert result["raw_score"] is not None
+    assert result["stability"]["status"] == "NOT AVAILABLE"
+    assert result["stability"]["max_delta"] is None
+    assert result["stability"]["variants"] == []
+    assert "reliable face" in result["stability"]["explanation"]
 
 
 def test_video_pipeline_end_to_end_on_fixture():

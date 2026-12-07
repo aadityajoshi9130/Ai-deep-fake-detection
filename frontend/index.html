@@ -54,33 +54,46 @@
                 </div>
             </a>
 
-            <!-- Nav Links -->
-            <nav class="nav-links" aria-label="Primary Navigation">
-                <button type="button" class="nav-link-btn active" id="navAnalyze">Analyze</button>
-                <button type="button" class="nav-link-btn" id="navHowItWorks">How It Works</button>
-                <button type="button" class="nav-link-btn" id="navAbout">About</button>
-            </nav>
+            <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open navigation menu" aria-controls="mobileNavPanel" aria-expanded="false">
+                <svg class="mobile-nav-icon-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="4" y1="6" x2="20" y2="6"/>
+                    <line x1="4" y1="12" x2="20" y2="12"/>
+                    <line x1="4" y1="18" x2="20" y2="18"/>
+                </svg>
+                <svg class="mobile-nav-icon-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
 
-            <!-- Nav Actions -->
-            <div class="nav-actions">
-                <button type="button" class="btn-nav-history" id="navHistoryBtn" aria-label="View previous analyses">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <span>History</span>
-                    <span class="nav-badge-count" id="navHistoryCount">0</span>
-                </button>
-                <button type="button" class="btn-primary btn-sm" id="navStartNewBtn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="12" y1="5" x2="12" y2="19"/>
-                        <line x1="5" y1="12" x2="19" y2="12"/>
-                    </svg>
-                    <span>Start New Analysis</span>
-                </button>
+            <div class="mobile-nav-panel" id="mobileNavPanel" aria-hidden="false">
+                <nav class="nav-links" aria-label="Primary Navigation">
+                    <button type="button" class="nav-link-btn active" id="navAnalyze">Analyze</button>
+                    <button type="button" class="nav-link-btn" id="navHowItWorks">How It Works</button>
+                    <button type="button" class="nav-link-btn" id="navAbout">About</button>
+                </nav>
+
+                <div class="nav-actions">
+                    <button type="button" class="btn-nav-history" id="navHistoryBtn" aria-label="View previous analyses">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span>History</span>
+                        <span class="nav-badge-count" id="navHistoryCount">0</span>
+                    </button>
+                    <button type="button" class="btn-primary btn-sm" id="navStartNewBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        <span>Start New Analysis</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
+    <button type="button" class="mobile-nav-backdrop" id="mobileNavBackdrop" aria-label="Close navigation menu" tabindex="-1" hidden></button>
 
     <!-- ================================================================= -->
     <!-- MAIN WORKSPACE -->
@@ -214,6 +227,26 @@
                     </table>
                 </div>
             </div>
+
+            <section class="system-status-section" aria-labelledby="systemStatusHeading">
+                <div class="section-title-bar">
+                    <div>
+                        <h2 class="section-heading-sm" id="systemStatusHeading">Dataset &amp; model status</h2>
+                        <p class="system-status-subtitle">Availability and provenance for this local prototype.</p>
+                    </div>
+                    <button type="button" class="btn-ghost btn-sm" id="btnRefreshSystemStatus">Refresh status</button>
+                </div>
+                <div class="system-status-grid">
+                    <article class="system-status-card" aria-live="polite">
+                        <h3>Demo dataset</h3>
+                        <div id="datasetStatusPanel" class="system-status-content">Checking dataset status...</div>
+                    </article>
+                    <article class="system-status-card" aria-live="polite">
+                        <h3>Models &amp; training</h3>
+                        <div id="modelStatusPanel" class="system-status-content">Checking checkpoint status...</div>
+                    </article>
+                </div>
+            </section>
         </section>
 
         <!-- ============================================================= -->
@@ -310,32 +343,32 @@
                 <!-- Right Column: Result Panel -->
                 <div class="result-panel-card">
                     <!-- Verdict Banner -->
-                    <div class="verdict-banner verdict-real" id="verdictBanner">
+                    <div class="verdict-banner verdict-inconclusive" id="verdictBanner">
                         <div class="verdict-icon-wrap" id="verdictIconWrap">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="verdictSvgIcon">
                                 <polyline points="20 6 9 17 4 12"/>
                             </svg>
                         </div>
                         <div>
-                            <h2 class="verdict-title" id="verdictHeading">LIKELY REAL</h2>
+                            <h2 class="verdict-title" id="verdictHeading">INCONCLUSIVE</h2>
                             <p class="verdict-desc" id="verdictExplanation">
-                                The available evidence is more consistent with an authentic recording.
+                                No completed analysis is available yet.
                             </p>
                         </div>
                     </div>
 
-                    <!-- Calibrated Risk Score -->
+                    <!-- Uncalibrated fusion anomaly score -->
                     <div class="risk-score-box">
                         <div class="risk-score-header">
-                            <span class="risk-score-label">Deepfake Risk Score</span>
-                            <span class="risk-score-number" id="riskScoreDisplay">14 / 100</span>
+                            <span class="risk-score-label">Fusion Anomaly Score (not calibrated)</span>
+                            <span class="risk-score-number" id="riskScoreDisplay">N/A</span>
                         </div>
                         <div class="risk-score-scale-track">
-                            <div class="risk-score-scale-fill" id="riskScoreFill" style="width: 14%; background-color: var(--status-real-accent);"></div>
+                            <div class="risk-score-scale-fill" id="riskScoreFill" style="width: 0%; background-color: var(--text-muted);"></div>
                         </div>
                         <div class="risk-score-legend">
                             <span>0 (Low Risk)</span>
-                            <span id="riskScoreLabel">Nominal Evidence</span>
+                            <span id="riskScoreLabel">Unavailable</span>
                             <span>100 (High Risk)</span>
                         </div>
                     </div>
@@ -347,7 +380,7 @@
                                 <span class="evidence-row-title">Visual Evidence</span>
                                 <span class="evidence-row-desc" id="visualEvidenceDesc">Facial boundary textures and edge continuity</span>
                             </div>
-                            <span class="badge-status badge-nominal" id="visualEvidenceBadge">Nominal</span>
+                            <span class="badge-status badge-neutral" id="visualEvidenceBadge">Unavailable</span>
                         </div>
 
                         <div class="evidence-row-card">
@@ -355,7 +388,7 @@
                                 <span class="evidence-row-title">Video Consistency</span>
                                 <span class="evidence-row-desc" id="videoConsistencyDesc">Temporal inter-frame flow and facial dynamics</span>
                             </div>
-                            <span class="badge-status badge-nominal" id="videoConsistencyBadge">Strong</span>
+                            <span class="badge-status badge-neutral" id="videoConsistencyBadge">N/A</span>
                         </div>
 
                         <div class="evidence-row-card">
@@ -363,7 +396,7 @@
                                 <span class="evidence-row-title">Frequency Evidence</span>
                                 <span class="evidence-row-desc" id="frequencyEvidenceDesc">2D Fourier azimuthal spectral decay</span>
                             </div>
-                            <span class="badge-status badge-nominal" id="frequencyEvidenceBadge">Nominal</span>
+                            <span class="badge-status badge-neutral" id="frequencyEvidenceBadge">Unavailable</span>
                         </div>
                     </div>
 
@@ -423,7 +456,7 @@
                 <div class="evidence-detail-card">
                     <div class="evidence-card-header">
                         <h3 class="evidence-card-title">1. Visual Evidence</h3>
-                        <span class="badge-status badge-nominal" id="evidenceVisualBadge">Nominal</span>
+                        <span class="badge-status badge-neutral" id="evidenceVisualBadge">Unavailable</span>
                     </div>
                     <p class="evidence-card-desc" id="evidenceVisualDesc">
                         Visual patterns in the analyzed region were consistent with expected natural camera captures. No anomalous boundary seams or blending artifacts were detected.
@@ -438,7 +471,7 @@
                 <div class="evidence-detail-card">
                     <div class="evidence-card-header">
                         <h3 class="evidence-card-title">2. Video Consistency</h3>
-                        <span class="badge-status badge-nominal" id="evidenceTemporalBadge">Strong</span>
+                        <span class="badge-status badge-neutral" id="evidenceTemporalBadge">N/A</span>
                     </div>
                     <p class="evidence-card-desc" id="evidenceTemporalDesc">
                         Inter-frame facial movement dynamics and optical flow vectors remained continuous throughout the sequence without synthetic warping.
@@ -447,11 +480,12 @@
                     <!-- Timeline & Suspicious Frame Strip -->
                     <div class="timeline-strip-container">
                         <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">
-                            Sampled Sequence Frames:
+                            Highest-scoring sampled frames:
                         </div>
                         <div class="timeline-frames-list" id="evidenceTimelineFrames">
                             <!-- Populated dynamically with real frames from backend -->
                         </div>
+                        <div class="temporal-attention-list" id="evidenceTemporalAttention"></div>
                     </div>
                 </div>
 
@@ -459,7 +493,7 @@
                 <div class="evidence-detail-card">
                     <div class="evidence-card-header">
                         <h3 class="evidence-card-title">3. Frequency Evidence</h3>
-                        <span class="badge-status badge-nominal" id="evidenceFrequencyBadge">Nominal</span>
+                        <span class="badge-status badge-neutral" id="evidenceFrequencyBadge">Unavailable</span>
                     </div>
                     <p class="evidence-card-desc" id="evidenceFrequencyDesc">
                         Frequency analysis provides limited supporting evidence. 2D Fourier azimuth decay curves match typical container compression without periodic synthesis grids.
@@ -475,7 +509,7 @@
                 <details>
                     <summary class="details-summary">View technical scores and parameters</summary>
                     <div class="details-content-box" id="evidenceTechnicalScores">
-                        Spatial score: 0.280 • Temporal score: 0.190 • Frequency score: 0.160 • Composite: 0.200
+                        Spatial score: N/A • Temporal score: N/A • Frequency score: N/A • Composite: N/A
                     </div>
                 </details>
             </div>
@@ -515,9 +549,9 @@
                     <div class="stability-status-banner">
                         <div>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2px;">Overall Stability</div>
-                            <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);" id="stabilityStatusTitle">STABLE</div>
+                            <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);" id="stabilityStatusTitle">NOT AVAILABLE</div>
                         </div>
-                        <span class="stability-badge-pill status-stable" id="stabilityStatusPill">STABLE</span>
+                        <span class="stability-badge-pill" id="stabilityStatusPill">NOT AVAILABLE</span>
                     </div>
 
                     <!-- Comparison Table -->
@@ -534,29 +568,14 @@
                             <tbody id="stabilityVariantsTableBody">
                                 <!-- Populated dynamically from backend stability check -->
                                 <tr>
-                                    <td><strong>Original</strong></td>
-                                    <td>Likely Real</td>
-                                    <td>14 / 100</td>
-                                    <td>Baseline</td>
-                                </tr>
-                                <tr>
-                                    <td>Resized (75% scale)</td>
-                                    <td>Likely Real</td>
-                                    <td>16 / 100</td>
-                                    <td>+2 pts</td>
-                                </tr>
-                                <tr>
-                                    <td>Compressed (JPEG / H.264)</td>
-                                    <td>Likely Real</td>
-                                    <td>15 / 100</td>
-                                    <td>+1 pt</td>
+                                    <td colspan="4">No stability data is available yet.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
 
                     <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55;" id="stabilityExplanationPara">
-                        The prediction remained unchanged under slight spatial and compression perturbations, indicating robust detection confidence.
+                        Stability analysis is unavailable until an analysis completes.
                     </p>
 
                     <!-- Metrics Stats -->
@@ -640,10 +659,10 @@
                             <strong>Media Type:</strong> <span id="reportMediaType">Video</span>
                         </div>
                         <div class="report-meta-item">
-                            <strong>Verdict:</strong> <span id="reportVerdictText" style="font-weight: 700;">Likely Real</span>
+                            <strong>Verdict:</strong> <span id="reportVerdictText" style="font-weight: 700;">Inconclusive</span>
                         </div>
                         <div class="report-meta-item">
-                            <strong>Deepfake Risk Score:</strong> <span id="reportRiskScore">14 / 100</span>
+                            <strong>Deepfake Risk Score:</strong> <span id="reportRiskScore">N/A</span>
                         </div>
                     </div>
 
@@ -651,7 +670,7 @@
                     <div class="report-section">
                         <h3>1. Evidence Summary</h3>
                         <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px;" id="reportEvidenceSummaryPara">
-                            The analysis evaluated spatial facial features, temporal consistency across frames, and 2D Fourier frequency characteristics.
+                            No analysis has been run for this file yet.
                         </p>
                         <table class="comparison-table">
                             <thead>
@@ -664,18 +683,18 @@
                             <tbody>
                                 <tr>
                                     <td>Visual Boundary Analysis</td>
-                                    <td id="reportVisualStatus">Nominal</td>
-                                    <td id="reportVisualScore">0.280</td>
+                                    <td id="reportVisualStatus">Unavailable</td>
+                                    <td id="reportVisualScore">N/A</td>
                                 </tr>
                                 <tr>
                                     <td>Video Movement Consistency</td>
-                                    <td id="reportTemporalStatus">Strong</td>
-                                    <td id="reportTemporalScore">0.190</td>
+                                    <td id="reportTemporalStatus">Unavailable</td>
+                                    <td id="reportTemporalScore">N/A</td>
                                 </tr>
                                 <tr>
                                     <td>2D Frequency Spectrum</td>
-                                    <td id="reportFrequencyStatus">Nominal</td>
-                                    <td id="reportFrequencyScore">0.160</td>
+                                    <td id="reportFrequencyStatus">Unavailable</td>
+                                    <td id="reportFrequencyScore">N/A</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -685,7 +704,7 @@
                     <div class="report-section">
                         <h3>2. Result Stability</h3>
                         <p style="font-size: 0.9rem; color: var(--text-secondary);" id="reportStabilityPara">
-                            Overall Rating: <strong>STABLE</strong>. The classification remained consistent when evaluated under 75% resolution downsampling and standard container recompression.
+                            Overall Rating: <strong>NOT AVAILABLE</strong>. Stability analysis is unavailable before an analysis is run.
                         </p>
                     </div>
 
@@ -761,11 +780,16 @@
                 <button type="button" class="modal-close-btn" id="closeHistoryBtn" aria-label="Close modal">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <span style="font-size: 0.85rem; color: var(--text-muted);" id="modalHistoryCountText">0 records in local database</span>
-                    <button type="button" class="btn-ghost btn-sm" id="btnClearHistoryBtn" style="color: var(--status-fake-text);">
-                        Clear History
-                    </button>
+                <div class="history-toolbar">
+                    <span class="history-count" id="modalHistoryCountText">0 visible records</span>
+                    <div class="history-toolbar-actions">
+                        <button type="button" class="btn-secondary btn-sm hidden" id="btnRestoreHistoryBtn">
+                            Restore Hidden History
+                        </button>
+                        <button type="button" class="btn-ghost btn-sm" id="btnClearHistoryBtn" style="color: var(--status-fake-text);" disabled>
+                            Clear History
+                        </button>
+                    </div>
                 </div>
                 <div class="recent-table-wrap">
                     <table class="recent-table" id="modalHistoryTable">
@@ -783,6 +807,19 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay history-confirm-overlay" id="historyConfirmModal" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="historyConfirmTitle" aria-describedby="historyConfirmMessage" hidden>
+        <div class="modal-card history-confirm-card">
+            <div class="modal-header">
+                <h3 class="modal-title" id="historyConfirmTitle">Clear history on this device?</h3>
+            </div>
+            <p class="history-confirm-message" id="historyConfirmMessage"></p>
+            <div class="history-confirm-actions">
+                <button type="button" class="btn-secondary" id="cancelHistoryConfirmBtn">Cancel</button>
+                <button type="button" class="btn-danger" id="confirmHistoryActionBtn">Clear History</button>
             </div>
         </div>
     </div>

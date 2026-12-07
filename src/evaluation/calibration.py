@@ -1,6 +1,6 @@
 """Forensic Probability Calibration and Expected Calibration Error (ECE) Evaluation."""
 
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List
 import numpy as np
 import torch
 import torch.nn as nn
@@ -107,4 +107,7 @@ class TemperatureScaler(nn.Module):
 
         optimizer.step(eval_step)
         opt_temp = float(self.temperature.item())
+        if not np.isfinite(opt_temp):
+            raise ValueError("Temperature calibration produced a non-finite value")
+        opt_temp = max(0.01, opt_temp)
         return round(opt_temp, 4)

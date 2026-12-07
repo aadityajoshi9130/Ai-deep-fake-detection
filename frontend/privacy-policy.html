@@ -157,7 +157,7 @@
             <ul>
                 <li><strong>Local File Persistence:</strong> In the current default configuration, uploaded files remain in the server's local storage directory after inference to enable stability re-testing and suspicious frame inspection.</li>
                 <li><strong>Configuration Notice for Administrators:</strong> The backend includes a configuration flag (<code>CLEANUP_TEMP_UPLOADS</code>). In environments where ephemeral processing is required, system administrators can enable this flag to unlink files automatically upon job completion.</li>
-                <li><strong>Local Analysis Database:</strong> Job summaries (job ID, filename, timestamp, and score) are recorded in a local SQLite database (<code>data/deepguard.db</code>) to power the History tab. You can clear this history from the server at any time.</li>
+                <li><strong>Local Analysis Database:</strong> Job summaries (job ID, filename, timestamp, and score) are recorded in the host's SQLite database (<code>data/deepguard.db</code>) to power the History tab. The History tab's Clear History and Remove actions only hide records in the current browser's view; original records and uploaded files remain on the server. Server-side deletion must be requested from the host administrator.</li>
             </ul>
         </section>
 
@@ -178,7 +178,7 @@
             </p>
             <ul>
                 <li>Saving your cookie and telemetry preferences (e.g., whether anonymous performance diagnostics are permitted).</li>
-                <li>Temporary UI session caching for fast history filtering.</li>
+                <li>Hidden analysis record IDs (<code>deepguard_hidden_history_v1</code>) so records you hide stay out of this browser's History view after refresh. Media files are not stored in this preference.</li>
             </ul>
             <p>
                 We do not deploy cross-site tracking cookies, behavioral ad-network beacons, or fingerprinting trackers.

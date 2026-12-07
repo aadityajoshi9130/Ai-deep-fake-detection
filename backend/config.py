@@ -46,18 +46,19 @@ class Settings:
     VIDEO_MAX_FRAMES: int = 30
     VIDEO_MIN_FRAMES: int = 6
 
-    # Forensic Decision Thresholds (PRD Sec. 12)
-    # Below AUTHENTIC_THRESHOLD => Likely Real
-    # Above FAKE_THRESHOLD => Possibly Fake
-    # Between => Inconclusive
+    # Video decision thresholds.
     AUTHENTIC_THRESHOLD: float = 0.38
     FAKE_THRESHOLD: float = 0.62
+
+    # Image-only cutoffs from the identity-disjoint validation split (16 samples per class).
+    IMAGE_AUTHENTIC_THRESHOLD: float = 0.3021
+    IMAGE_FAKE_THRESHOLD: float = 0.3611
 
     # Stability Thresholds
     STABILITY_DELTA_STABLE: float = 0.12
     STABILITY_DELTA_MODERATE: float = 0.22
 
-    # Calibrated Fusion Weights (Validated via Step 10 experiment)
+    # Configurable image fusion weights.
     IMAGE_SPATIAL_WEIGHT: float = 0.75
     IMAGE_FREQUENCY_WEIGHT: float = 0.25
 

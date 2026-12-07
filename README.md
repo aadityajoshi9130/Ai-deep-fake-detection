@@ -6,7 +6,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.32+-ff4b4b.svg)](https://streamlit.io/)
 [![Tests](https://img.shields.io/badge/Tests-13%20Passed-brightgreen.svg)]()
 
-> **Technical Seminar Prototype & Production-Ready MVP**  
+> **AI-Powered Deepfake Detection Platform**
 > *Developed for digital forensics, content moderation, and cybersecurity research.*
 
 ---
@@ -74,20 +74,49 @@ This automatically:
 pip install -r requirements.txt
 ```
 
-### 3.2 Run the Cyber-Forensics Streamlit Web App
-Launch the interactive graphical dashboard designed for seminar demonstrations:
+### 3.3 Run the Cyber-Forensics Streamlit Web App
+Launch the interactive dashboard:
 ```bash
 streamlit run frontend/streamlit_app.py
 ```
 Open your browser at `http://localhost:8501`.
 
-### 3.3 Run the FastAPI REST Server
+### 3.4 Run the FastAPI REST Server
 Start the high-performance async backend:
 ```bash
 python backend/main.py
 ```
-API Documentation and Swagger UI are available at:
-`http://localhost:8000/docs`
+API documentation and Swagger UI are available at
+[http://localhost:8000/docs](http://localhost:8000/docs).
+
+### 3.5 Experimental Generator-Isolated Image Training
+
+The experimental image-training workflow is separate from production inference and does
+not change the video detector. It requires a curated source catalog with verified labels,
+license and training/evaluation permissions, generator names, identity IDs, and original
+image IDs. The example catalog at `configs/demo_sources.example.csv` is a template, not
+an approved or populated dataset; verify each source and its terms before use.
+
+1. Create a completed catalog CSV based on the example, then acquire its authorized media:
+   ```bash
+   python scripts/download_demo_dataset.py --catalog configs/demo_sources.csv --output data/demo --samples-per-class 20
+   ```
+2. Select a fake generator value present in that catalog and reserve it exclusively for
+   the test split:
+   ```bash
+   python scripts/prepare_image_generator_splits.py --data-root data/demo --held-out-generator generator-name
+   ```
+3. Train into a new, non-existing run directory. The original checkpoint is used as the
+   baseline/initialization and is not overwritten:
+   ```bash
+   python training/train_backbone.py --splits-dir data/demo/metadata --checkpoint-dir checkpoints/demo_image/run-unique-name
+   ```
+
+The split builder rejects duplicate image content and keeps linked identities and original
+images together. Training calibrates thresholds on validation data and reports a comparison
+against the original checkpoint on the held-out generator, including per-generator metrics.
+No curated image catalog or media is included in this repository, so no experimental
+checkpoint or generalization result is provided by default.
 
 ---
 
@@ -155,9 +184,8 @@ deepguard-ai/
 
 ---
 
-## 🎓 7. Technical Seminar Presentation Guide
+## 🔎 7. Using Analysis Features
 
-When presenting DeepGuard AI:
-1. **Highlight the Research Gap**: Previous solutions test either spatial artifacts or frequency artifacts in isolation. DeepGuard AI unifies all three (Spatial + Temporal + Frequency).
-2. **Demonstrate Explainability**: Show that clicking on suspicious frames reveals the exact forensic trigger (e.g., optical flow motion flicker or boundary blending seam).
-3. **Demonstrate Stability**: Explain that perturbation testing (compressing or resizing) checks whether the model's confidence collapses or remains robust under real-world social media degradation.
+1. **Review evidence streams**: Compare spatial, temporal, and frequency analysis alongside the combined result.
+2. **Inspect visual evidence**: Review heatmaps and suspicious video frames to understand which regions or timestamps contributed to the analysis.
+3. **Check prediction stability**: Compare results across supported resizing and compression variants to see how input changes affect the output.

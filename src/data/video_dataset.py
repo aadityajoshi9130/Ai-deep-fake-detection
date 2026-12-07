@@ -72,15 +72,14 @@ class VideoSequenceDataset(Dataset):
     def _extract_face_sequence(self, video_path: str) -> np.ndarray:
         """Extract a sequence of T face crops from video."""
         if not os.path.exists(video_path):
-            # Fallback black sequence
-            return np.zeros((self.sequence_length, 3, self.frame_size[0], self.frame_size[1]), dtype=np.float32)
+            raise FileNotFoundError(f"Video referenced by split manifest is missing: {video_path}")
 
         cap = cv2.VideoCapture(video_path)
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
         if total_frames <= 0:
             cap.release()
-            return np.zeros((self.sequence_length, 3, self.frame_size[0], self.frame_size[1]), dtype=np.float32)
+            raise ValueError(f"Video has no decodable frames: {video_path}")
 
         # Sample a consecutive block of frames from the middle 50% of the video
         max_start = max(0, total_frames - self.sequence_length)
@@ -95,9 +94,12 @@ class VideoSequenceDataset(Dataset):
             raw_frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         cap.release()
 
+        if not raw_frames:
+            raise ValueError(f"Video has no decodable frames: {video_path}")
+
         # Handle short videos by repeating last frame
         while len(raw_frames) < self.sequence_length:
-            raw_frames.append(raw_frames[-1] if raw_frames else np.zeros((self.frame_size[0], self.frame_size[1], 3), dtype=np.uint8))
+            raw_frames.append(raw_frames[-1])
 
         # Extract aligned face crops
         face_crops = []
@@ -116,7 +118,19 @@ class VideoSequenceDataset(Dataset):
     def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
         row = self.df.iloc[idx]
         video_path = str(row["video_path"])
-        label = float(row["label"])  # 0.0 = Real, 1.0 = Fake
+        label_value = row["label"]
+        if isinstance(label_value, str):
+            normalized = label_value.strip().lower()
+            if normalized in {"real", "authentic", "0"}:
+                label = 0.0
+            elif normalized in {"fake", "manipulated", "synthetic", "1"}:
+                label = 1.0
+            else:
+                raise ValueError(f"Unsupported source label {label_value!r} in {self.csv_path}")
+        else:
+            label = float(label_value)
+        if label not in {0.0, 1.0}:
+            raise ValueError(f"Video label must be binary, got {label!r} in {self.csv_path}")
 
         seq_tensor = self._extract_face_sequence(video_path)
         return {

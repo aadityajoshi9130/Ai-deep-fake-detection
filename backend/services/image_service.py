@@ -3,6 +3,12 @@ Coordinates face detection, visual check, image pattern check, evidence synthesi
 """
 
 from typing import Any, Callable, Dict, Optional, Tuple
+import hashlib
+import json
+import logging
+import os
+import time
+import uuid
 import cv2
 import numpy as np
 
@@ -16,6 +22,13 @@ from explainability.evidence import EvidenceEngine, ForensicEvidence
 from .stability_service import StabilityService, StabilityResult
 from backend.config import settings
 
+logger = logging.getLogger("deepguard.inference")
+logger.setLevel(logging.INFO)
+
+
+class _NoUsableFaceError(ValueError):
+    """Raised when a stability variant cannot provide a reliable face crop."""
+
 
 class ImageAnalysisService:
     """Orchestrates end-to-end image deepfake detection, explainability, and stability testing."""
@@ -24,7 +37,20 @@ class ImageAnalysisService:
         self.face_detector = FaceDetector(target_size=(224, 224))
         self.spatial_detector = SpatialDetector()
         self.frequency_detector = FrequencyDetector()
-        self.fusion_engine = TriViewFusionEngine()
+        self.fusion_engine = TriViewFusionEngine(
+            video_weights={
+                "spatial": settings.VIDEO_SPATIAL_WEIGHT,
+                "temporal": settings.VIDEO_TEMPORAL_WEIGHT,
+                "frequency": settings.VIDEO_FREQUENCY_WEIGHT,
+            },
+            image_weights={
+                "spatial": settings.IMAGE_SPATIAL_WEIGHT,
+                "temporal": 0.0,
+                "frequency": settings.IMAGE_FREQUENCY_WEIGHT,
+            },
+            fake_threshold=settings.IMAGE_FAKE_THRESHOLD,
+            real_threshold=settings.IMAGE_AUTHENTIC_THRESHOLD,
+        )
 
     def analyze_image(
         self,
@@ -32,8 +58,13 @@ class ImageAnalysisService:
         job_id: str = "img_job",
         media_name: str = "image.jpg",
         progress_callback: Optional[Callable[[int, str], None]] = None,
+        diagnostic_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Execute complete image analysis pipeline with real stage progress updates."""
+        started_at = time.perf_counter()
+        diagnostic_context = diagnostic_context or {}
+        request_id = str(diagnostic_context.get("request_id") or uuid.uuid4().hex)
+
         def update_progress(pct: int, msg: str):
             if progress_callback:
                 progress_callback(pct, msg)
@@ -41,38 +72,165 @@ class ImageAnalysisService:
         # Stage 1: File Preparation & Dimensions
         update_progress(15, "Preparing file & standardizing image representation...")
         h, w = image_rgb.shape[:2]
+        contiguous_image = np.ascontiguousarray(image_rgb)
+        logger.info(
+            "image_input_diagnostics=%s",
+            json.dumps(
+                {
+                    **diagnostic_context,
+                    "request_id": request_id,
+                    "filename": diagnostic_context.get(
+                        "filename",
+                        f"<redacted>{os.path.splitext(media_name)[1].lower()[:16]}",
+                    ),
+                    "decoded_rgb_sha256": hashlib.sha256(contiguous_image.tobytes()).hexdigest(),
+                    "decoded_shape": list(image_rgb.shape),
+                    "decoded_dtype": str(image_rgb.dtype),
+                    "decoded_min": int(np.min(image_rgb)),
+                    "decoded_max": int(np.max(image_rgb)),
+                    "decoded_mean": float(np.mean(image_rgb)),
+                    "decoded_std": float(np.std(image_rgb)),
+                },
+                sort_keys=True,
+            ),
+        )
 
         # Stage 2: Face Detection & Alignment
         update_progress(35, "Checking visual patterns: localizing face & alignment...")
         faces = self.face_detector.detect_faces(image_rgb, max_faces=1)
-        primary_face: FaceDetectionResult = faces[0]
+        usable_faces = [
+            face for face in faces
+            if not face.is_fallback
+            and not face.fallback_status
+            and face.confidence > 0.50
+        ]
+        if not usable_faces:
+            if faces:
+                reason = "No reliable face could be localized; only a fallback face crop was available."
+            else:
+                reason = "No usable face was detected in the image."
+            logger.info(
+                "image_inference_result=%s",
+                json.dumps(
+                    {
+                        "request_id": request_id,
+                        "face_detection_count": len(faces),
+                        "face_crop_dimensions": None,
+                        "prediction": "Inconclusive",
+                        "spatial_score": None,
+                        "frequency_score": None,
+                        "composite_score": None,
+                        "fake_threshold": settings.IMAGE_FAKE_THRESHOLD,
+                        "real_threshold": settings.IMAGE_AUTHENTIC_THRESHOLD,
+                        "reason": reason,
+                    },
+                    sort_keys=True,
+                ),
+            )
+            update_progress(100, reason)
+            return {
+                "job_id": job_id,
+                "request_id": request_id,
+                "media_name": media_name,
+                "media_type": "image",
+                "prediction": "Inconclusive",
+                "label": "inconclusive",
+                "confidence": None,
+                "confidence_percentage": "Inconclusive",
+                "raw_score": None,
+                "calibrated_confidence": None,
+                "score_type": "unavailable",
+                "confidence_status": "Unavailable — no reliable face was detected.",
+                "decision_category": "Inconclusive",
+                "sub_category": None,
+                "checks": {
+                    "visual": {
+                        "name": "Visual Check",
+                        "status": "Unavailable",
+                        "score": None,
+                        "summary": reason,
+                    },
+                    "pattern": {
+                        "name": "Image Pattern Check",
+                        "status": "Unavailable",
+                        "score": None,
+                        "summary": "Frequency analysis was not fused because no reliable face was detected.",
+                    },
+                    "movement": {
+                        "name": "Movement Check",
+                        "status": "Not applicable — image input",
+                        "score": None,
+                        "summary": "Movement analysis is performed on multi-frame video files.",
+                    },
+                },
+                "analysis": {
+                    "spatial": None,
+                    "temporal": None,
+                    "frequency": None,
+                    "composite": None,
+                },
+                "stability": {
+                    "status": "NOT AVAILABLE",
+                    "score_variance": None,
+                    "max_delta": None,
+                    "recommendation": reason,
+                    "explanation": reason,
+                    "method": None,
+                    "thresholds": None,
+                    "variants": [],
+                },
+                "evidence": {
+                    "media_type": "image",
+                    "face_detected": False,
+                    "is_fallback_face": bool(faces),
+                    "bounding_box": None,
+                    "key_findings": [reason],
+                    "suspicious_frames": [],
+                    "timeline": [],
+                },
+                "summary_explanation": reason,
+                "what_this_means": reason,
+                "inconclusive_reason": reason,
+                "processing_time_seconds": round(time.perf_counter() - started_at, 4),
+                "explanation_method": "unavailable",
+                "technical_details": {
+                    "face_detection_count": len(faces),
+                    "face_detector_used": "fallback" if faces else "none",
+                    "face_crop_dimensions": None,
+                    "resolution_analyzed": f"{w}x{h}",
+                    "inconclusive_reason": reason,
+                },
+                "vis_assets": {},
+            }
+
+        primary_face: FaceDetectionResult = usable_faces[0]
         crop_to_analyze = primary_face.aligned_crop
 
         # Stage 3: Visual Check (Spatial Boundary & Texture)
         update_progress(55, "Checking visual patterns: boundary seams & skin texture...")
-        spatial_res: SpatialResult = self.spatial_detector.analyze_crop(crop_to_analyze)
+        spatial_res: SpatialResult = self.spatial_detector.analyze_crop(
+            crop_to_analyze,
+            model_input=image_rgb,
+            request_id=request_id,
+        )
 
         # Stage 4: Image Pattern Check (2D FFT Frequency Spectrum & Sensor Noise)
         update_progress(75, "Checking image patterns: 2D FFT spectral decay & sensor noise...")
         freq_res: FrequencyResult = self.frequency_detector.analyze_crop(crop_to_analyze, full_frame=image_rgb)
 
-        # Stage 5: Evidence Fusion (Calibrated weights from Step 10 validation)
+        # Stage 5: Evidence Fusion using configured image weights and validation-derived cutoffs.
         update_progress(88, "Combining results from all checks...")
-        composite_score = (
-            settings.IMAGE_SPATIAL_WEIGHT * spatial_res.spatial_score +
-            settings.IMAGE_FREQUENCY_WEIGHT * freq_res.frequency_score
-        )
-        composite_score = float(np.clip(composite_score, 0.01, 0.99))
         fusion_res: FusionResult = self.fusion_engine.fuse(
             spatial_score=spatial_res.spatial_score,
             frequency_score=freq_res.frequency_score,
             temporal_score=None,
             is_video=False,
         )
+        composite_score = fusion_res.composite_score
 
         # Visual Explainability (Heatmap and Bounding Box)
         heatmap_crop = HeatmapGenerator.create_overlay(
-            image_rgb=crop_to_analyze,
+            image_rgb=image_rgb,
             activation_map=spatial_res.activation_map,
             alpha=0.45,
         )
@@ -101,41 +259,61 @@ class ImageAnalysisService:
         update_progress(94, "Checking stability across perturbations...")
         def predict_variant(img: np.ndarray) -> Dict[str, float]:
             sub_faces = self.face_detector.detect_faces(img, max_faces=1)
-            sub_crop = sub_faces[0].aligned_crop
-            sub_s = self.spatial_detector.analyze_crop(sub_crop).spatial_score
+            sub_usable_faces = [
+                face for face in sub_faces
+                if not face.is_fallback
+                and not face.fallback_status
+                and face.confidence > 0.50
+            ]
+            if not sub_usable_faces:
+                raise _NoUsableFaceError("A stability variant did not contain a reliably detected face.")
+            sub_crop = sub_usable_faces[0].aligned_crop
+            sub_s = self.spatial_detector.analyze_crop(
+                sub_crop,
+                model_input=img,
+                request_id=f"{request_id}:stability",
+            ).spatial_score
             sub_f = self.frequency_detector.analyze_crop(sub_crop, full_frame=img).frequency_score
-            sub_composite = settings.IMAGE_SPATIAL_WEIGHT * sub_s + settings.IMAGE_FREQUENCY_WEIGHT * sub_f
             sub_fuse = self.fusion_engine.fuse(sub_s, sub_f, is_video=False)
             return {
-                "composite_score": round(sub_composite, 4),
+                "composite_score": sub_fuse.composite_score,
                 "prediction": sub_fuse.prediction,
                 "confidence": sub_fuse.confidence,
             }
 
-        stability_res: StabilityResult = StabilityService.evaluate_image_stability(
-            image_rgb=image_rgb,
-            predict_fn=predict_variant,
-        )
+        try:
+            stability_res: Optional[StabilityResult] = StabilityService.evaluate_image_stability(
+                image_rgb=image_rgb,
+                predict_fn=predict_variant,
+                stable_threshold=settings.STABILITY_DELTA_STABLE,
+                unstable_threshold=settings.STABILITY_DELTA_MODERATE,
+            )
+        except _NoUsableFaceError as exc:
+            stability_res = None
+            logger.info(
+                "image_stability_unavailable=%s",
+                json.dumps({"request_id": request_id, "reason": str(exc)}, sort_keys=True),
+            )
 
         update_progress(100, "Analysis complete")
 
         # Map to 3 standard understandable states: LIKELY REAL, POSSIBLY FAKE, INCONCLUSIVE
-        if composite_score <= settings.AUTHENTIC_THRESHOLD:
+        if composite_score <= settings.IMAGE_AUTHENTIC_THRESHOLD:
             user_verdict = "Likely Real"
             verdict_label = "real"
-            confidence_val = round((1.0 - composite_score) * 100, 1)
-            confidence_percentage = f"{confidence_val}%"
-            confidence_status = "Calibrated probability (temperature-scaled on validation split)"
+            confidence_val = round(fusion_res.confidence * 100, 1)
+            confidence_percentage = fusion_res.confidence_percentage
+            confidence_status = "Uncalibrated fusion score; not a probability."
             what_this_means = (
                 "DeepGuard AI checked visual facial features, boundary seams, and frequency patterns. "
                 "The analysis found nominal visual cues and natural sensor noise consistent with an authentic photograph."
             )
-        elif composite_score >= settings.FAKE_THRESHOLD:
+        elif composite_score >= settings.IMAGE_FAKE_THRESHOLD:
             user_verdict = "Possibly Fake"
             verdict_label = "fake"
-            confidence_val = round(composite_score * 100, 1)
-            confidence_percentage = f"{confidence_val}%"
-            confidence_status = "Calibrated probability (temperature-scaled on validation split)"
+            confidence_val = round(fusion_res.confidence * 100, 1)
+            confidence_percentage = fusion_res.confidence_percentage
+            confidence_status = "Uncalibrated fusion score; not a probability."
             what_this_means = (
                 "DeepGuard AI detected elevated anomaly signals in facial boundary continuity, surface textures, "
                 "or frequency spectrum characteristics consistent with AI synthesis or manipulation."
@@ -145,18 +323,43 @@ class ImageAnalysisService:
             verdict_label = "inconclusive"
             confidence_val = None
             confidence_percentage = "Inconclusive"
-            confidence_status = "Inconclusive (model score sits in uncertainty margin 0.38 - 0.62)"
+            confidence_status = "Uncalibrated fusion score; not a probability."
             what_this_means = (
                 "DeepGuard AI evaluated visual features and frequency patterns. "
-                "The detection score sits within the uncertainty margin (0.38–0.62). "
+                f"The detection score sits within the uncertainty margin "
+                f"({settings.IMAGE_AUTHENTIC_THRESHOLD:.4f}–{settings.IMAGE_FAKE_THRESHOLD:.4f}). "
                 "There is not enough definitive evidence to make a reliable decision. Caution is advised."
             )
+
+        logger.info(
+            "image_inference_result=%s",
+            json.dumps(
+                {
+                    "request_id": request_id,
+                    "face_detection_count": len(faces),
+                    "face_crop_dimensions": list(crop_to_analyze.shape),
+                    "model_input_dimensions": list(image_rgb.shape),
+                    "raw_logits": spatial_res.raw_logits,
+                    "raw_probability": spatial_res.raw_probability,
+                    "temperature_scaled_probability": spatial_res.deep_score,
+                    "spatial_score": spatial_res.spatial_score,
+                    "frequency_score": freq_res.frequency_score,
+                    "composite_score": composite_score,
+                    "fake_threshold": settings.IMAGE_FAKE_THRESHOLD,
+                    "real_threshold": settings.IMAGE_AUTHENTIC_THRESHOLD,
+                    "prediction": user_verdict,
+                },
+                sort_keys=True,
+            ),
+        )
 
         # Plain language explanations
         visual_status = "Unusual patterns detected" if spatial_res.spatial_score > 0.45 else "Nominal visual patterns"
         pattern_status = "Unusual spectral patterns" if freq_res.frequency_score > 0.45 else "Standard frequency decay"
 
-        if stability_res.status == "STABLE":
+        if stability_res is None:
+            stability_explanation = "Stability analysis was unavailable because a transformed image did not yield a reliable face."
+        elif stability_res.status == "STABLE":
             stability_explanation = "The result stayed consistent after small modifications to the file (resizing, compression)."
         elif stability_res.status == "MODERATELY STABLE":
             stability_explanation = "The result showed minor variations under file changes, but remained generally consistent."
@@ -167,6 +370,7 @@ class ImageAnalysisService:
 
         return {
             "job_id": job_id,
+            "request_id": request_id,
             "media_name": media_name,
             "media_type": "image",
             "prediction": user_verdict,
@@ -174,7 +378,8 @@ class ImageAnalysisService:
             "confidence": confidence_val,
             "confidence_percentage": confidence_percentage,
             "raw_score": round(composite_score, 4),
-            "calibrated_confidence": confidence_val,
+            "calibrated_confidence": None,
+            "score_type": "uncalibrated_anomaly_score",
             "confidence_status": confidence_status,
             "decision_category": user_verdict,
             "sub_category": ("AI-GENERATED / SYNTHETIC" if freq_res.frequency_score > spatial_res.spatial_score else "MORPHED / MANIPULATED") if verdict_label == "fake" else None,
@@ -206,11 +411,13 @@ class ImageAnalysisService:
                 "composite": round(composite_score, 4),
             },
             "stability": {
-                "status": stability_res.status,
-                "score_variance": stability_res.score_variance,
-                "max_delta": stability_res.max_delta,
-                "recommendation": stability_res.recommendation,
+                "status": stability_res.status if stability_res else "NOT AVAILABLE",
+                "score_variance": stability_res.score_variance if stability_res else None,
+                "max_delta": stability_res.max_delta if stability_res else None,
+                "recommendation": stability_res.recommendation if stability_res else stability_explanation,
                 "explanation": stability_explanation,
+                "method": stability_res.method if stability_res else None,
+                "thresholds": stability_res.thresholds if stability_res else None,
                 "variants": [
                     {
                         "variant": v.variant_name,
@@ -219,7 +426,7 @@ class ImageAnalysisService:
                         "confidence": v.confidence,
                     }
                     for v in stability_res.variants
-                ],
+                ] if stability_res else [],
             },
             "evidence": {
                 "media_type": "image",
@@ -232,18 +439,43 @@ class ImageAnalysisService:
             },
             "summary_explanation": fusion_res.summary_explanation,
             "what_this_means": what_this_means,
+            "processing_time_seconds": round(time.perf_counter() - started_at, 4),
+            "explanation_method": "Grad-CAM for the fake-class logit",
             "technical_details": {
                 "face_detector_used": face_meta.get("detector_used", "Central ROI Fallback" if primary_face.is_fallback else "OpenCV Haar"),
+                "face_detection_confidence": primary_face.confidence,
+                "face_bounding_box": list(primary_face.bbox),
                 "face_alignment_status": face_meta.get("alignment_status", "Standard margin"),
+                "face_detection_count": len(faces),
+                "face_crop_dimensions": list(crop_to_analyze.shape),
+                "model_input_dimensions": list(image_rgb.shape),
                 "head_tilt_angle_deg": face_meta.get("tilt_angle", 0.0),
                 "spatial_boundary_score": round(spatial_res.boundary_score, 4),
                 "spatial_texture_score": round(spatial_res.texture_score, 4),
+                "spatial_chroma_score": round(spatial_res.chroma_score, 4),
+                "spatial_model_diagnostics": {
+                    "raw_logits": spatial_res.raw_logits,
+                    "raw_probability": spatial_res.raw_probability,
+                    "temperature_scaled_probability": spatial_res.deep_score,
+                    "temperature": self.spatial_detector.temperature,
+                    "tensor_shape": list(spatial_res.tensor_shape) if spatial_res.tensor_shape else None,
+                    "tensor_min": spatial_res.tensor_min,
+                    "tensor_max": spatial_res.tensor_max,
+                    "tensor_mean": spatial_res.tensor_mean,
+                    "tensor_std": spatial_res.tensor_std,
+                    "tensor_sha256": spatial_res.tensor_sha256,
+                },
+                "frequency_high_freq_ratio": freq_res.high_freq_ratio,
                 "frequency_grid_score": round(freq_res.grid_artifact_score, 4),
                 "frequency_slope": round(freq_res.spectral_slope, 4),
                 "resolution_analyzed": f"{w}x{h}",
                 "weights_used": {
                     "spatial": settings.IMAGE_SPATIAL_WEIGHT,
                     "frequency": settings.IMAGE_FREQUENCY_WEIGHT,
+                },
+                "decision_thresholds": {
+                    "authentic": settings.IMAGE_AUTHENTIC_THRESHOLD,
+                    "fake": settings.IMAGE_FAKE_THRESHOLD,
                 },
             },
             # In-memory visualization assets (converted to base64 for API delivery)

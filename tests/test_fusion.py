@@ -2,12 +2,13 @@
 
 import numpy as np
 import pytest
+from backend.config import settings
 from ml.fusion.fusion import TriViewFusionEngine, FusionResult
 from backend.services.stability_service import StabilityService, StabilityResult
 
 
 def test_triview_fusion_weights_and_confidence():
-    """Verify calibrated fusion weights and nuanced prediction output."""
+    """Verify prototype fusion weights and nuanced prediction output."""
     engine = TriViewFusionEngine()
 
     # High anomaly input
@@ -27,6 +28,36 @@ def test_triview_fusion_weights_and_confidence():
     res_img = engine.fuse(spatial_score=0.88, frequency_score=0.75, is_video=False)
     assert res_img.weights_used["temporal"] == 0.0
     assert res_img.prediction == "Possibly Fake"
+
+
+def test_fusion_uses_exact_configured_weighted_score():
+    engine = TriViewFusionEngine(
+        video_weights={"spatial": 0.2, "temporal": 0.5, "frequency": 0.3},
+        image_weights={"spatial": 0.7, "temporal": 0.0, "frequency": 0.3},
+    )
+    image_result = engine.fuse(spatial_score=0.2, frequency_score=0.8)
+    video_result = engine.fuse(
+        spatial_score=0.1,
+        temporal_score=0.4,
+        frequency_score=0.9,
+        is_video=True,
+    )
+    assert image_result.composite_score == pytest.approx(0.38)
+    assert video_result.composite_score == pytest.approx(0.49)
+
+    with pytest.raises(ValueError, match="sum to 1.0"):
+        TriViewFusionEngine(image_weights={"spatial": 0.5, "frequency": 0.2})
+
+
+def test_image_validation_thresholds_preserve_an_inconclusive_band():
+    engine = TriViewFusionEngine(
+        fake_threshold=settings.IMAGE_FAKE_THRESHOLD,
+        real_threshold=settings.IMAGE_AUTHENTIC_THRESHOLD,
+    )
+
+    assert engine.fuse(0.3021, 0.3021).label == "real"
+    assert engine.fuse(0.3316, 0.3316).label == "inconclusive"
+    assert engine.fuse(0.3611, 0.3611).label == "fake"
 
 
 def test_stability_service_evaluation():
@@ -53,6 +84,27 @@ def test_stability_service_evaluation():
     res_unstable = StabilityService.evaluate_image_stability(img, unstable_predictor)
     assert res_unstable.status == "UNSTABLE"
     assert res_unstable.is_stable is False
+
+
+def test_stability_tests_all_video_frames_and_reports_transforms():
+    frames = [np.full((64, 64, 3), value, dtype=np.uint8) for value in (80, 120, 160)]
+    seen_lengths = []
+
+    def predictor(variant_frames):
+        seen_lengths.append(len(variant_frames))
+        return {
+            "composite_score": 0.3,
+            "prediction": "Likely Real",
+            "confidence": 0.7,
+        }
+
+    result = StabilityService.evaluate_video_stability(frames, predictor)
+    assert seen_lengths == [3, 3, 3, 3]
+    assert [variant.variant_name for variant in result.variants] == [
+        "Original", "Resized", "JPEG compressed", "Brightness adjusted"
+    ]
+    assert "max(score)-min(score)" in result.method
+    assert result.thresholds == {"stable_score_range": 0.12, "unstable_score_range": 0.22}
 
 
 def test_src_tri_view_fusion_contract():

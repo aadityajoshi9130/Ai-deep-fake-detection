@@ -267,7 +267,10 @@ if target_file_path and os.path.exists(target_file_path):
             # -------------------------------------------------------------
             pred = results["prediction"]
             label = results["label"]
-            raw_score = results.get("raw_score", results.get("analysis", {}).get("composite", 0.5))
+            raw_score = results.get("raw_score")
+            if raw_score is None:
+                raw_score = results.get("analysis", {}).get("composite")
+            raw_score_display = f"{raw_score:.3f}" if isinstance(raw_score, (int, float)) else "N/A"
             cal_conf = results.get("calibrated_confidence")
             conf_status = results.get("confidence_status", "UNAVAILABLE — MODEL UNCALIBRATED (RAW MODEL SCORE DISPLAYED)")
             category = results.get("decision_category", "NON-AUTHENTIC" if label == "fake" else ("AUTHENTIC" if label == "real" else "INCONCLUSIVE"))
@@ -315,7 +318,7 @@ if target_file_path and os.path.exists(target_file_path):
                 </div>
                 {sub_cat_badge}
                 <div class="verdict-sub" style="margin-top: 10px;">
-                    Raw Fusion Anomaly Score: <strong>{raw_score:.3f}</strong> / 1.000
+                    Raw Fusion Anomaly Score: <strong>{raw_score_display}</strong> / 1.000
                 </div>
                 <div style="margin-top: 6px; font-size: 0.82rem; color: #cbd5e1; background: rgba(0, 0, 0, 0.25); display: inline-block; padding: 4px 12px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.2);">
                     ⚠️ Calibration Status: <em>{conf_status}</em>
@@ -338,9 +341,12 @@ if target_file_path and os.path.exists(target_file_path):
             c1, c2, c3 = st.columns(3)
 
             analysis = results["analysis"]
-            spatial_pct = int(analysis["spatial"] * 100)
-            freq_pct = int(analysis["frequency"] * 100)
-            temporal_pct = int(analysis["temporal"] * 100) if analysis["temporal"] is not None else None
+            spatial_score = analysis.get("spatial")
+            frequency_score = analysis.get("frequency")
+            spatial_pct = int(spatial_score * 100) if isinstance(spatial_score, (int, float)) else None
+            freq_pct = int(frequency_score * 100) if isinstance(frequency_score, (int, float)) else None
+            temporal_score = analysis.get("temporal")
+            temporal_pct = int(temporal_score * 100) if isinstance(temporal_score, (int, float)) else None
 
             with c1:
                 st.markdown("""
@@ -349,8 +355,9 @@ if target_file_path and os.path.exists(target_file_path):
                     <p style="color: #94a3b8; font-size: 0.85rem;">Boundary seams, texture irregularity, facial blending.</p>
                 </div>
                 """, unsafe_allow_html=True)
-                st.metric("Spatial Anomaly Score", f"{spatial_pct}%")
-                st.progress(spatial_pct / 100.0)
+                st.metric("Spatial Anomaly Score", f"{spatial_pct}%" if spatial_pct is not None else "N/A")
+                if spatial_pct is not None:
+                    st.progress(spatial_pct / 100.0)
 
             with c2:
                 st.markdown("""
@@ -359,8 +366,9 @@ if target_file_path and os.path.exists(target_file_path):
                     <p style="color: #94a3b8; font-size: 0.85rem;">2D Fourier spectrum, radial power decay, synthetic grid.</p>
                 </div>
                 """, unsafe_allow_html=True)
-                st.metric("Frequency Anomaly Score", f"{freq_pct}%")
-                st.progress(freq_pct / 100.0)
+                st.metric("Frequency Anomaly Score", f"{freq_pct}%" if freq_pct is not None else "N/A")
+                if freq_pct is not None:
+                    st.progress(freq_pct / 100.0)
 
             with c3:
                 st.markdown("""
@@ -373,7 +381,7 @@ if target_file_path and os.path.exists(target_file_path):
                     st.metric("Temporal Inconsistency", f"{temporal_pct}%")
                     st.progress(temporal_pct / 100.0)
                 else:
-                    st.metric("Temporal Inconsistency", "N/A (Still Image)")
+                    st.metric("Temporal Inconsistency", "N/A")
                     st.caption("Temporal modeling activates on multi-frame video inputs.")
 
             # -------------------------------------------------------------
@@ -384,21 +392,22 @@ if target_file_path and os.path.exists(target_file_path):
             tabs = st.tabs(["Visual Heatmap & FFT Spectrum", "Suspicious Timeline & Ranking", "Perturbation Stability Check", "Audit Findings"])
 
             with tabs[0]:
-                if media_type == "image" and "vis_assets" in results:
+                image_assets = results.get("vis_assets", {})
+                if media_type == "image" and image_assets.get("boxed_image") is not None:
                     v_col1, v_col2, v_col3 = st.columns(3)
                     with v_col1:
                         st.markdown("**Face Detection & Boundary**")
-                        st.image(results["vis_assets"]["boxed_image"], caption="Standardized Alignment", use_container_width=True)
+                        st.image(image_assets["boxed_image"], caption="Standardized Alignment", use_container_width=True)
                     with v_col2:
                         st.markdown("**Spatial Anomaly Heatmap**")
-                        st.image(results["vis_assets"]["heatmap_crop"], caption="Jet Colormap Overlaid (Red = High Artifact)", use_container_width=True)
+                        st.image(image_assets["heatmap_crop"], caption="Jet Colormap Overlaid (Red = High Artifact)", use_container_width=True)
                     with v_col3:
                         st.markdown("**2D FFT Magnitude Spectrum**")
-                        st.image(results["vis_assets"]["magnitude_spectrum"], caption="Log-Power Frequency Spectrum (dB)", use_container_width=True)
+                        st.image(image_assets["magnitude_spectrum"], caption="Log-Power Frequency Spectrum (dB)", use_container_width=True)
 
-                    if "radial_profile" in results["vis_assets"]:
+                    if "radial_profile" in image_assets:
                         st.markdown("##### Azimuthal Radial Power Spectrum (1D Profile)")
-                        st.line_chart(pd.DataFrame({"Radial Frequency Power (dB)": results["vis_assets"]["radial_profile"]}))
+                        st.line_chart(pd.DataFrame({"Radial Frequency Power (dB)": image_assets["radial_profile"]}))
 
                 elif media_type == "video" and "vis_assets" in results:
                     st.markdown("**Peak Suspicious Frame Heatmap**")
@@ -434,23 +443,31 @@ if target_file_path and os.path.exists(target_file_path):
                 stat_col1, stat_col2 = st.columns([1, 2])
 
                 with stat_col1:
-                    status_str = stability["status"]
+                    status_str = stability.get("status", "NOT AVAILABLE")
                     if status_str == "STABLE":
                         st.success(f"STATUS: {status_str}")
                     elif status_str == "MODERATELY STABLE":
                         st.warning(f"STATUS: {status_str}")
-                    else:
+                    elif status_str == "UNSTABLE":
                         st.error(f"STATUS: {status_str}")
+                    else:
+                        st.info(f"STATUS: {status_str}")
 
-                    st.write(f"**Max Score Delta:** `{round(stability['max_delta'] * 100, 1)}%`")
-                    st.write(f"**Score Variance:** `{stability['score_variance']}`")
+                    max_delta = stability.get("max_delta")
+                    score_variance = stability.get("score_variance")
+                    st.write(f"**Max Score Delta:** `{round(max_delta * 100, 1)}%`" if isinstance(max_delta, (int, float)) else "**Max Score Delta:** `N/A`")
+                    st.write(f"**Score Variance:** `{score_variance}`" if isinstance(score_variance, (int, float)) else "**Score Variance:** `N/A`")
 
                 with stat_col2:
                     st.info(f"**Forensic Note:** {stability['recommendation']}")
 
                 st.markdown("##### Multi-Scale Perturbation Breakdown")
-                var_df = pd.DataFrame(stability["variants"])
-                st.dataframe(var_df, use_container_width=True)
+                variants = stability.get("variants", [])
+                if variants:
+                    var_df = pd.DataFrame(variants)
+                    st.dataframe(var_df, use_container_width=True)
+                else:
+                    st.caption("No stability variants were available.")
 
             with tabs[3]:
                 st.markdown("#### Forensic Key Findings")

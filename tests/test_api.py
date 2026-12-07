@@ -33,6 +33,26 @@ def test_api_health():
     assert response.json()["status"] == "healthy"
 
 
+def test_dataset_model_and_training_status_endpoints():
+    dataset = client.get("/api/v1/status/dataset")
+    models = client.get("/api/v1/status/models")
+    training = client.get("/api/v1/status/training")
+
+    assert dataset.status_code == models.status_code == training.status_code == 200
+    dataset_data = dataset.json()
+    assert set(dataset_data["sample_counts"]) == {
+        "image_real", "image_fake", "video_real", "video_fake"
+    }
+    assert isinstance(dataset_data["ready_for_training"], bool)
+    assert set(models.json()) == {"spatial", "temporal", "frequency"}
+    assert set(training.json()) == {"image", "video"}
+    evaluation = client.get("/api/v1/evaluation/image")
+    assert evaluation.status_code in {200, 404}
+    if evaluation.status_code == 200:
+        assert evaluation.json()["available"] is True
+        assert "test_metrics" in evaluation.json()
+
+
 def test_api_sample_preset_run():
     """Verify seminar preset runner initiates job."""
     response = client.post("/api/v1/samples/run/authentic")

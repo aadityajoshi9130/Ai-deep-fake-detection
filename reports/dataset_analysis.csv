@@ -1,4 +1,0 @@
-filepath,filename,media_type,label,manipulation_type,identity_id,width,height,resolution,fps,duration_sec,face_detected
-samples\sample_authentic.jpg,sample_authentic.jpg,image,real,Pristine_Authentic,samples,512,512,512x512,0.0,0.0,True
-samples\sample_synthetic.jpg,sample_synthetic.jpg,image,fake,Synthetic_GAN_Diffusion,samples,512,512,512x512,0.0,0.0,True
-samples\sample_video.mp4,sample_video.mp4,video,real,Pristine_Authentic,samples,320,320,320x320,15.0,2.0,True

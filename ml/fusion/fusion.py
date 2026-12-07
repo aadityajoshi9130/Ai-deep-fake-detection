@@ -1,6 +1,7 @@
 """Tri-View Evidence Fusion Engine (Spatial + Temporal + Frequency)."""
 
 from dataclasses import dataclass
+import math
 from typing import Dict, Optional
 
 
@@ -9,7 +10,7 @@ class FusionResult:
     """Stores the combined Tri-View prediction and confidence analysis."""
     prediction: str  # "Possibly Fake", "Inconclusive", "Authentic / Real"
     label: str  # "fake", "real", "inconclusive"
-    confidence: float  # Calibrated model confidence (0.50 to 0.99)
+    confidence: float  # Heuristic distance-to-threshold score; not a calibrated probability
     confidence_percentage: str  # e.g., "87.4%"
     composite_score: float  # 0.0 to 1.0
     spatial_score: float
@@ -20,13 +21,9 @@ class FusionResult:
 
 
 class TriViewFusionEngine:
-    """Fuses multi-modal forensic streams using calibrated weights and decision boundaries."""
+    """Fuses available forensic streams using configurable prototype weights."""
 
-    # Calibrated Video weights based on empirical validation ablation:
-    # Temporal BiGRU achieves 0.9975 AUC, while compressed video Spatial (0.0825) and Frequency (0.3463)
-    # require calibrated lower weighting to prevent macroblock noise from corrupting classification.
     DEFAULT_VIDEO_WEIGHTS = {"spatial": 0.15, "temporal": 0.75, "frequency": 0.10}
-    # Image weights: Spatial 0.60, Frequency 0.40 (Temporal not applicable)
     DEFAULT_IMAGE_WEIGHTS = {"spatial": 0.60, "temporal": 0.00, "frequency": 0.40}
 
     def __init__(
@@ -36,10 +33,27 @@ class TriViewFusionEngine:
         fake_threshold: float = 0.55,
         real_threshold: float = 0.42,
     ):
-        self.video_weights = video_weights or self.DEFAULT_VIDEO_WEIGHTS
-        self.image_weights = image_weights or self.DEFAULT_IMAGE_WEIGHTS
+        self.video_weights = self._validate_weights(video_weights or self.DEFAULT_VIDEO_WEIGHTS, video=True)
+        self.image_weights = self._validate_weights(image_weights or self.DEFAULT_IMAGE_WEIGHTS, video=False)
         self.fake_threshold = fake_threshold
         self.real_threshold = real_threshold
+        if not 0 <= self.real_threshold < self.fake_threshold <= 1:
+            raise ValueError("Fusion thresholds must satisfy 0 <= real_threshold < fake_threshold <= 1")
+
+    @staticmethod
+    def _validate_weights(weights: Dict[str, float], video: bool) -> Dict[str, float]:
+        required = {"spatial", "frequency"} | ({"temporal"} if video else set())
+        if not required.issubset(weights):
+            raise ValueError(f"Fusion weights must include {sorted(required)}")
+        selected = {
+            key: float(weights[key])
+            for key in ({"spatial", "frequency", "temporal"} if video or "temporal" in weights else required)
+        }
+        if any(not math.isfinite(value) or value < 0 for value in selected.values()):
+            raise ValueError("Fusion weights must be finite and non-negative")
+        if not math.isclose(sum(selected.values()), 1.0, rel_tol=0.0, abs_tol=1e-6):
+            raise ValueError("Fusion weights must sum to 1.0")
+        return selected
 
     def fuse(
         self,
@@ -48,24 +62,33 @@ class TriViewFusionEngine:
         temporal_score: Optional[float] = None,
         is_video: bool = False,
     ) -> FusionResult:
-        """Combine stream scores into calibrated final prediction."""
+        """Combine measured stream scores; no probability calibration is implied."""
         spatial_score = float(np_clip(spatial_score, 0.0, 1.0))
         frequency_score = float(np_clip(frequency_score, 0.0, 1.0))
 
-        if is_video and temporal_score is not None:
-            temporal_score = float(np_clip(temporal_score, 0.0, 1.0))
+        if is_video:
             w = self.video_weights
-            composite = (
-                w["spatial"] * spatial_score +
-                w["temporal"] * temporal_score +
-                w["frequency"] * frequency_score
-            )
-            # Anomaly preservation: If a primary stream (spatial or temporal) detects strong deepfake cues (>= 0.70),
-            # prevent benign compression/frequency decay from washing out the detection.
-            primary_peak = max(spatial_score, temporal_score)
-            if primary_peak >= 0.70:
-                composite = max(composite, 0.50 * composite + 0.50 * primary_peak)
-            weights_used = dict(w)
+            if temporal_score is not None:
+                temporal_score = float(np_clip(temporal_score, 0.0, 1.0))
+                composite = (
+                    w["spatial"] * spatial_score +
+                    w["temporal"] * temporal_score +
+                    w["frequency"] * frequency_score
+                )
+                weights_used = dict(w)
+            else:
+                available_total = w["spatial"] + w["frequency"]
+                if available_total <= 0:
+                    raise ValueError("No non-temporal fusion weight is available")
+                weights_used = {
+                    "spatial": w["spatial"] / available_total,
+                    "frequency": w["frequency"] / available_total,
+                    "temporal": 0.0,
+                }
+                composite = (
+                    weights_used["spatial"] * spatial_score
+                    + weights_used["frequency"] * frequency_score
+                )
         else:
             temporal_score = None
             w = self.image_weights
@@ -77,11 +100,10 @@ class TriViewFusionEngine:
 
         composite = float(np_clip(composite, 0.01, 0.99))
 
-        # Scientific classification and calibrated confidence
+        # This decision-margin indicator is heuristic, not probability calibration.
         if composite >= self.fake_threshold:
             prediction = "Possibly Fake"
             label = "fake"
-            # Calibrated confidence: maps [fake_threshold, 1.0] to [0.65, 0.99]
             conf = 0.65 + 0.34 * ((composite - self.fake_threshold) / (1.0 - self.fake_threshold))
             summary = (
                 "Model detects significant synthetic manipulation cues. "
@@ -90,7 +112,6 @@ class TriViewFusionEngine:
         elif composite <= self.real_threshold:
             prediction = "Authentic / Real"
             label = "real"
-            # Calibrated confidence: maps [0.0, real_threshold] to [0.99, 0.65]
             conf = 0.65 + 0.34 * ((self.real_threshold - composite) / self.real_threshold)
             summary = (
                 "Analyzed media demonstrates natural texture gradients, expected spectral decay, "

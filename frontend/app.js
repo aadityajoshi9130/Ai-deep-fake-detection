@@ -24,6 +24,9 @@
     const navHistoryBtn = document.getElementById('navHistoryBtn');
     const navHistoryCount = document.getElementById('navHistoryCount');
     const navStartNewBtn = document.getElementById('navStartNewBtn');
+    const mobileNavToggle = document.getElementById('mobileNavToggle');
+    const mobileNavPanel = document.getElementById('mobileNavPanel');
+    const mobileNavBackdrop = document.getElementById('mobileNavBackdrop');
 
     const heroCtaBtn = document.getElementById('heroCtaBtn');
     const heroHowItWorksBtn = document.getElementById('heroHowItWorksBtn');
@@ -60,6 +63,9 @@
     const recentEmptyState = document.getElementById('recentEmptyState');
     const recentTable = document.getElementById('recentTable');
     const recentTableBody = document.getElementById('recentTableBody');
+    const btnRefreshSystemStatus = document.getElementById('btnRefreshSystemStatus');
+    const datasetStatusPanel = document.getElementById('datasetStatusPanel');
+    const modelStatusPanel = document.getElementById('modelStatusPanel');
 
     // Processing Screen Elements
     const processingFileName = document.getElementById('processingFileName');
@@ -107,6 +113,7 @@
     const evidenceTemporalBadge = document.getElementById('evidenceTemporalBadge');
     const evidenceTemporalDesc = document.getElementById('evidenceTemporalDesc');
     const evidenceTimelineFrames = document.getElementById('evidenceTimelineFrames');
+    const evidenceTemporalAttention = document.getElementById('evidenceTemporalAttention');
     const evidenceFrequencyBadge = document.getElementById('evidenceFrequencyBadge');
     const evidenceFrequencyDesc = document.getElementById('evidenceFrequencyDesc');
     const evidenceSpectrumCropImg = document.getElementById('evidenceSpectrumCropImg');
@@ -152,6 +159,12 @@
     const modalHistoryTableBody = document.getElementById('modalHistoryTableBody');
     const modalHistoryCountText = document.getElementById('modalHistoryCountText');
     const btnClearHistoryBtn = document.getElementById('btnClearHistoryBtn');
+    const btnRestoreHistoryBtn = document.getElementById('btnRestoreHistoryBtn');
+    const historyConfirmModal = document.getElementById('historyConfirmModal');
+    const historyConfirmTitle = document.getElementById('historyConfirmTitle');
+    const historyConfirmMessage = document.getElementById('historyConfirmMessage');
+    const cancelHistoryConfirmBtn = document.getElementById('cancelHistoryConfirmBtn');
+    const confirmHistoryActionBtn = document.getElementById('confirmHistoryActionBtn');
     const footerLinkHowItWorks = document.getElementById('footerLinkHowItWorks');
     const footerLinkAbout = document.getElementById('footerLinkAbout');
 
@@ -165,6 +178,13 @@
     let activeJobId = null;
     let activeResultData = null;
     let pollingInterval = null;
+    const HIDDEN_HISTORY_STORAGE_KEY = 'deepguard_hidden_history_v1';
+    let hiddenHistoryIds = new Set();
+    let recentHistoryRecords = [];
+    let modalHistoryRecords = [];
+    let currentModalVisibleJobIds = [];
+    let pendingHistoryAction = null;
+    let historyConfirmReturnFocus = null;
 
     // =========================================================================
     // UI Helpers: Navigation & Step Transitions
@@ -198,6 +218,92 @@
         }, duration);
     }
 
+    function readHiddenHistoryIds() {
+        try {
+            const storedIds = window.localStorage.getItem(HIDDEN_HISTORY_STORAGE_KEY);
+            if (storedIds === null) return new Set();
+
+            const parsedIds = JSON.parse(storedIds);
+            if (!Array.isArray(parsedIds)) {
+                throw new TypeError('Stored hidden history must be an array.');
+            }
+            return new Set(parsedIds.filter(id => typeof id === 'string' && id.trim()));
+        } catch (error) {
+            console.error('Could not read locally hidden history:', error);
+            showToast('Could not load this device’s hidden-history settings.');
+            return new Set();
+        }
+    }
+
+    hiddenHistoryIds = readHiddenHistoryIds();
+
+    function persistHiddenHistoryIds() {
+        try {
+            window.localStorage.setItem(
+                HIDDEN_HISTORY_STORAGE_KEY,
+                JSON.stringify([...hiddenHistoryIds])
+            );
+            return true;
+        } catch (error) {
+            console.error('Could not save locally hidden history:', error);
+            return false;
+        }
+    }
+
+    function uniqueHistoryRecords(records) {
+        const seenJobIds = new Set();
+        return (Array.isArray(records) ? records : []).filter(record => {
+            const jobId = typeof record?.job_id === 'string' ? record.job_id.trim() : '';
+            if (!jobId || seenJobIds.has(jobId)) return false;
+            seenJobIds.add(jobId);
+            return true;
+        });
+    }
+
+    function visibleHistoryRecords(records) {
+        return uniqueHistoryRecords(records).filter(record => !hiddenHistoryIds.has(record.job_id));
+    }
+
+    function openHistoryConfirmation({ title, message, confirmLabel, action }) {
+        pendingHistoryAction = action;
+        historyConfirmReturnFocus = document.activeElement;
+        historyConfirmTitle.textContent = title;
+        historyConfirmMessage.textContent = message;
+        confirmHistoryActionBtn.textContent = confirmLabel;
+        historyConfirmModal.hidden = false;
+        historyConfirmModal.classList.add('active');
+        historyConfirmModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        cancelHistoryConfirmBtn.focus();
+    }
+
+    function closeHistoryConfirmation() {
+        if (!historyConfirmModal.classList.contains('active')) return;
+        historyConfirmModal.classList.remove('active');
+        historyConfirmModal.hidden = true;
+        historyConfirmModal.setAttribute('aria-hidden', 'true');
+        if (![howItWorksModal, aboutModal, historyModal].some(modal => modal.classList.contains('active'))) {
+            document.body.style.overflow = '';
+        }
+        pendingHistoryAction = null;
+        if (historyConfirmReturnFocus?.isConnected) historyConfirmReturnFocus.focus();
+        historyConfirmReturnFocus = null;
+    }
+
+    historyConfirmModal.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusableButtons = [...historyConfirmModal.querySelectorAll('button:not(:disabled)')];
+        const firstButton = focusableButtons[0];
+        const lastButton = focusableButtons[focusableButtons.length - 1];
+        if (event.shiftKey && document.activeElement === firstButton) {
+            event.preventDefault();
+            lastButton.focus();
+        } else if (!event.shiftKey && document.activeElement === lastButton) {
+            event.preventDefault();
+            firstButton.focus();
+        }
+    });
+
     function openModal(modalEl) {
         modalEl.classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -207,6 +313,39 @@
         modalEl.classList.remove('active');
         document.body.style.overflow = '';
     }
+
+    function closeMobileNav(restoreFocus = false) {
+        mobileNavPanel.classList.remove('is-open');
+        mobileNavBackdrop.hidden = true;
+        mobileNavToggle.setAttribute('aria-expanded', 'false');
+        mobileNavToggle.setAttribute('aria-label', 'Open navigation menu');
+        mobileNavPanel.setAttribute('aria-hidden', window.innerWidth <= 768 ? 'true' : 'false');
+        document.body.style.overflow = '';
+        if (restoreFocus) mobileNavToggle.focus();
+    }
+
+    mobileNavToggle.addEventListener('click', () => {
+        if (mobileNavPanel.classList.contains('is-open')) {
+            closeMobileNav(true);
+            return;
+        }
+        mobileNavPanel.classList.add('is-open');
+        mobileNavBackdrop.hidden = false;
+        mobileNavToggle.setAttribute('aria-expanded', 'true');
+        mobileNavToggle.setAttribute('aria-label', 'Close navigation menu');
+        mobileNavPanel.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    });
+
+    mobileNavBackdrop.addEventListener('click', () => closeMobileNav(true));
+    mobileNavPanel.addEventListener('click', (e) => {
+        if (e.target.closest('button')) closeMobileNav();
+    }, true);
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 768 && mobileNavPanel.classList.contains('is-open')) {
+            closeMobileNav();
+        }
+    });
 
     // Modal listeners
     navHowItWorks.addEventListener('click', () => openModal(howItWorksModal));
@@ -223,6 +362,15 @@
         loadFullHistoryModal();
     });
     closeHistoryBtn.addEventListener('click', () => closeModal(historyModal));
+    cancelHistoryConfirmBtn.addEventListener('click', closeHistoryConfirmation);
+    historyConfirmModal.addEventListener('click', (e) => {
+        if (e.target === historyConfirmModal) closeHistoryConfirmation();
+    });
+    confirmHistoryActionBtn.addEventListener('click', () => {
+        const action = pendingHistoryAction;
+        closeHistoryConfirmation();
+        if (action) action();
+    });
 
     // Close modal on click outside card
     [howItWorksModal, aboutModal, historyModal].forEach(modal => {
@@ -234,6 +382,11 @@
     // Close on Escape key
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            if (historyConfirmModal.classList.contains('active')) {
+                closeHistoryConfirmation();
+                return;
+            }
+            if (mobileNavPanel.classList.contains('is-open')) closeMobileNav(true);
             closeModal(howItWorksModal);
             closeModal(aboutModal);
             closeModal(historyModal);
@@ -553,7 +706,7 @@
         resultTimestampText.textContent = `Analyzed on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
         // Media specs
-        const faceStatus = (data.evidence && data.evidence.face_detected) ? 'Face localized' : 'Full frame fallback';
+        const faceStatus = (data.evidence && data.evidence.face_detected) ? 'Face localized' : 'No usable face';
         resultMetaSpecs.textContent = `${isVideo ? 'Video' : 'Image'} • ${faceStatus}`;
 
         // Left Media Display
@@ -568,9 +721,12 @@
                 resultDisplayImg.src = URL.createObjectURL(currentSelectedFile);
                 resultDisplayImg.classList.remove('hidden');
             }
-        } else if (data.vis_assets && data.vis_assets.boxed_image) {
-            resultDisplayImg.src = data.vis_assets.boxed_image;
-            resultDisplayImg.classList.remove('hidden');
+        } else {
+            const visualizations = data.visualizations || data.vis_assets || {};
+            if (visualizations.boxed_image) {
+                resultDisplayImg.src = visualizations.boxed_image;
+                resultDisplayImg.classList.remove('hidden');
+            }
         }
 
         // Verdict & Banner treatment
@@ -590,7 +746,7 @@
         } else {
             verdictBanner.classList.add('verdict-inconclusive');
             verdictHeading.textContent = 'INCONCLUSIVE';
-            verdictExplanation.textContent = 'The available facial or video evidence was not sufficient to make a reliable determination.';
+            verdictExplanation.textContent = data.inconclusive_reason || 'The available facial or video evidence was not sufficient to make a reliable determination.';
             verdictSvgIcon.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>';
         }
 
@@ -599,21 +755,27 @@
             ? data.raw_score 
             : (data.analysis && typeof data.analysis.composite === 'number')
                 ? data.analysis.composite
-                : 0.50;
-        
-        const riskScore = Math.round(rawScore * 100);
-        riskScoreDisplay.textContent = `${riskScore} / 100`;
-        riskScoreFill.style.width = `${riskScore}%`;
+                : null;
 
-        if (riskScore < 38) {
-            riskScoreFill.style.backgroundColor = 'var(--status-real-accent)';
-            riskScoreLabel.textContent = 'Low Risk (Nominal)';
-        } else if (riskScore > 55) {
-            riskScoreFill.style.backgroundColor = 'var(--status-fake-accent)';
-            riskScoreLabel.textContent = 'Elevated Risk';
-        } else {
+        if (rawScore === null) {
+            riskScoreDisplay.textContent = 'N/A';
+            riskScoreFill.style.width = '0%';
+            riskScoreLabel.textContent = 'Unavailable (insufficient evidence)';
             riskScoreFill.style.backgroundColor = 'var(--status-inconclusive-accent)';
-            riskScoreLabel.textContent = 'Uncertain Margin';
+        } else {
+            const riskScore = Math.round(rawScore * 100);
+            riskScoreDisplay.textContent = `${riskScore} / 100`;
+            riskScoreFill.style.width = `${riskScore}%`;
+            if (riskScore < 38) {
+                riskScoreFill.style.backgroundColor = 'var(--status-real-accent)';
+                riskScoreLabel.textContent = 'Low Risk (Nominal)';
+            } else if (riskScore > 55) {
+                riskScoreFill.style.backgroundColor = 'var(--status-fake-accent)';
+                riskScoreLabel.textContent = 'Elevated Risk';
+            } else {
+                riskScoreFill.style.backgroundColor = 'var(--status-inconclusive-accent)';
+                riskScoreLabel.textContent = 'Uncertain Margin';
+            }
         }
 
         // Evidence Summary Rows
@@ -644,7 +806,7 @@
     function formatEvidenceBadge(badgeEl, score) {
         if (typeof score !== 'number') {
             badgeEl.className = 'badge-status badge-neutral';
-            badgeEl.textContent = 'Nominal';
+            badgeEl.textContent = 'Unavailable';
             return;
         }
 
@@ -661,7 +823,7 @@
     // Evidence Screen Binding
     // =========================================================================
     function renderEvidenceScreen(data) {
-        const vis = data.vis_assets || {};
+        const vis = data.visualizations || data.vis_assets || {};
         const evidence = data.evidence || {};
         const checks = data.checks || {};
 
@@ -689,15 +851,17 @@
 
         // Timeline frames (for video)
         evidenceTimelineFrames.innerHTML = '';
-        const frames = evidence.suspicious_frames || [];
+        const frames = vis.suspicious_frames || evidence.suspicious_frames || [];
         if (frames.length > 0) {
             frames.forEach(frame => {
                 const item = document.createElement('div');
                 item.className = 'timeline-frame-item';
                 const thumbSrc = frame.heatmap_b64 || frame.thumbnail_b64 || '';
+                const timestamp = Number(frame.timestamp_sec);
+                const score = Number(frame.composite_score);
                 item.innerHTML = `
-                    <img src="${thumbSrc}" class="timeline-frame-thumb" alt="Frame at ${frame.timestamp || '0s'}">
-                    <div class="timeline-frame-caption">${frame.timestamp || 'Frame'} (${Math.round((frame.anomaly_score || 0) * 100)}%)</div>
+                    <img src="${thumbSrc}" class="timeline-frame-thumb" alt="Frame at ${Number.isFinite(timestamp) ? timestamp.toFixed(2) : 'unknown'} seconds">
+                    <div class="timeline-frame-caption">${Number.isFinite(timestamp) ? `${timestamp.toFixed(2)}s` : 'Frame'} (${Number.isFinite(score) ? score.toFixed(3) : 'N/A'})</div>
                 `;
                 evidenceTimelineFrames.appendChild(item);
             });
@@ -705,9 +869,32 @@
             evidenceTimelineFrames.innerHTML = `<div style="font-size: 0.85rem; color: var(--text-muted); padding: 8px;">Single-frame inspection completed.</div>`;
         }
 
+        evidenceTemporalAttention.innerHTML = '';
+        const attention = data.technical_details?.temporal_attention || [];
+        if (attention.length > 0) {
+            const heading = document.createElement('div');
+            heading.className = 'temporal-attention-heading';
+            heading.textContent = 'Learned temporal attention (model output)';
+            evidenceTemporalAttention.appendChild(heading);
+            attention.forEach((entry) => {
+                const row = document.createElement('div');
+                row.className = 'temporal-attention-row';
+                const timestamp = Number(entry.timestamp_sec);
+                const weight = Number(entry.weight);
+                if (!Number.isFinite(weight) || weight < 0) return;
+                const percent = Math.max(0, Math.min(100, weight * 100));
+                row.innerHTML = `
+                    <span>${Number.isFinite(timestamp) ? `${timestamp.toFixed(2)}s` : 'Frame'}</span>
+                    <span class="temporal-attention-track"><span class="temporal-attention-fill" style="display:block;width:${percent}%"></span></span>
+                    <span>${weight.toFixed(3)}</span>
+                `;
+                evidenceTemporalAttention.appendChild(row);
+            });
+        }
+
         // Technical details text
         const analysis = data.analysis || {};
-        evidenceTechnicalScores.textContent = `Spatial: ${analysis.spatial ?? 'N/A'} • Temporal: ${analysis.temporal ?? 'N/A'} • Frequency: ${analysis.frequency ?? 'N/A'} • Composite: ${analysis.composite ?? 'N/A'}`;
+        evidenceTechnicalScores.textContent = `Spatial: ${analysis.spatial ?? 'N/A'} • Temporal: ${analysis.temporal ?? 'N/A'} • Frequency: ${analysis.frequency ?? 'N/A'} • Fusion: ${analysis.composite ?? 'N/A'} (uncalibrated score) • Processing: ${data.processing_time_seconds ?? 'N/A'}s • Explanation: ${data.explanation_method || 'unavailable'}`;
     }
 
     // =========================================================================
@@ -715,7 +902,7 @@
     // =========================================================================
     function renderStabilityScreen(data) {
         const stab = data.stability || {};
-        const status = stab.status || 'STABLE';
+        const status = stab.status || 'NOT AVAILABLE';
 
         stabilityStatusTitle.textContent = status;
         stabilityStatusPill.textContent = status;
@@ -725,13 +912,17 @@
             stabilityStatusPill.classList.add('status-stable');
         } else if (status === 'MODERATELY STABLE') {
             stabilityStatusPill.classList.add('status-moderately');
-        } else {
+        } else if (status === 'UNSTABLE') {
             stabilityStatusPill.classList.add('status-unstable');
         }
 
-        stabilityExplanationPara.textContent = stab.explanation || 'The prediction remained consistent across common compression and resolution transformations.';
-        stabilityMaxDeltaVal.textContent = (typeof stab.max_delta === 'number') ? stab.max_delta.toFixed(3) : '0.015';
-        stabilityVarianceVal.textContent = (typeof stab.score_variance === 'number') ? stab.score_variance.toFixed(4) : '0.0002';
+        stabilityExplanationPara.textContent = [
+            stab.explanation || stab.recommendation,
+            stab.method,
+            'Stability is not evidence that the prediction is correct.'
+        ].filter(Boolean).join(' ');
+        stabilityMaxDeltaVal.textContent = (typeof stab.max_delta === 'number') ? stab.max_delta.toFixed(3) : 'N/A';
+        stabilityVarianceVal.textContent = (typeof stab.score_variance === 'number') ? stab.score_variance.toFixed(4) : 'N/A';
 
         // Variants Table
         stabilityVariantsTableBody.innerHTML = '';
@@ -739,12 +930,15 @@
         if (variants.length > 0) {
             variants.forEach((v, idx) => {
                 const tr = document.createElement('tr');
-                const risk = Math.round((v.score || 0) * 100);
+                const hasRiskScore = typeof v.score === 'number' && Number.isFinite(v.score);
+                const risk = hasRiskScore ? Math.round(v.score * 100) : null;
+                const baselineScore = variants[0]?.score;
+                const hasBaselineScore = typeof baselineScore === 'number' && Number.isFinite(baselineScore);
                 tr.innerHTML = `
                     <td><strong>${v.variant || `Test ${idx + 1}`}</strong></td>
-                    <td>${v.prediction || 'Likely Real'}</td>
-                    <td>${risk} / 100</td>
-                    <td>${idx === 0 ? 'Baseline' : `${risk - Math.round((variants[0].score || 0) * 100)} pts`}</td>
+                    <td>${v.prediction || 'Unavailable'}</td>
+                    <td>${risk === null ? 'N/A' : `${risk} / 100`}</td>
+                    <td>${idx === 0 ? 'Baseline' : (risk === null || !hasBaselineScore ? 'N/A' : `${risk - Math.round(baselineScore * 100)} pts`)}</td>
                 `;
                 stabilityVariantsTableBody.appendChild(tr);
             });
@@ -759,27 +953,27 @@
         reportDateText.textContent = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         reportFileName.textContent = data.media_name || 'media_file';
         reportMediaType.textContent = (data.media_type === 'video') ? 'Video Container' : 'Digital Photograph';
-        reportVerdictText.textContent = data.prediction || 'Likely Real';
+        reportVerdictText.textContent = data.prediction || 'Inconclusive';
 
         const rawScore = (typeof data.raw_score === 'number') 
             ? data.raw_score 
             : (data.analysis && typeof data.analysis.composite === 'number')
                 ? data.analysis.composite
-                : 0.20;
-        reportRiskScore.textContent = `${Math.round(rawScore * 100)} / 100`;
+                : null;
+        reportRiskScore.textContent = rawScore === null ? 'N/A' : `${Math.round(rawScore * 100)} / 100`;
 
         const checks = data.checks || {};
-        reportVisualStatus.textContent = checks.visual?.status || 'Nominal';
-        reportVisualScore.textContent = checks.visual?.score ? checks.visual.score.toFixed(3) : '0.280';
+        reportVisualStatus.textContent = checks.visual?.status || 'Unavailable';
+        reportVisualScore.textContent = typeof checks.visual?.score === 'number' ? checks.visual.score.toFixed(3) : 'N/A';
 
-        reportTemporalStatus.textContent = checks.movement?.status || 'Nominal';
-        reportTemporalScore.textContent = checks.movement?.score ? checks.movement.score.toFixed(3) : 'N/A';
+        reportTemporalStatus.textContent = checks.movement?.status || 'Unavailable';
+        reportTemporalScore.textContent = typeof checks.movement?.score === 'number' ? checks.movement.score.toFixed(3) : 'N/A';
 
-        reportFrequencyStatus.textContent = checks.pattern?.status || 'Nominal';
-        reportFrequencyScore.textContent = checks.pattern?.score ? checks.pattern.score.toFixed(3) : '0.160';
+        reportFrequencyStatus.textContent = checks.pattern?.status || 'Unavailable';
+        reportFrequencyScore.textContent = typeof checks.pattern?.score === 'number' ? checks.pattern.score.toFixed(3) : 'N/A';
 
         const stab = data.stability || {};
-        reportStabilityPara.textContent = `Overall Rating: ${stab.status || 'STABLE'}. ${stab.explanation || 'The classification remained consistent when evaluated under 75% resolution downsampling and standard container recompression.'}`;
+        reportStabilityPara.textContent = `Overall Rating: ${stab.status || 'NOT AVAILABLE'}. ${stab.explanation || 'Stability analysis is unavailable.'}`;
     }
 
     btnPrintReportBtn.addEventListener('click', () => {
@@ -803,123 +997,259 @@
     // =========================================================================
     // History Loading (Home Feed & Modal)
     // =========================================================================
+    function historyActionsMarkup(jobId, viewLabel, viewClass) {
+        return `
+            <td class="history-actions-cell">
+                <div class="history-item-actions">
+                    <button type="button" class="btn-outline btn-sm ${viewClass}" data-job="${jobId}">${viewLabel}</button>
+                    <details class="history-item-menu">
+                        <summary aria-label="More history actions">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <circle cx="5" cy="12" r="1.7"/>
+                                <circle cx="12" cy="12" r="1.7"/>
+                                <circle cx="19" cy="12" r="1.7"/>
+                            </svg>
+                        </summary>
+                        <div class="history-item-menu-actions">
+                            <button type="button" class="history-remove-btn" data-job="${jobId}">Remove from my history</button>
+                        </div>
+                    </details>
+                </div>
+            </td>
+        `;
+    }
+
+    function renderRecentAnalysesFeed() {
+        const visibleRecords = visibleHistoryRecords(recentHistoryRecords).slice(0, 5);
+        navHistoryCount.textContent = visibleRecords.length;
+
+        if (visibleRecords.length === 0) {
+            recentEmptyState.textContent = recentHistoryRecords.some(record => hiddenHistoryIds.has(record.job_id))
+                ? 'No visible analysis history. Your records remain on the server; restore hidden history from Analysis History.'
+                : 'No previous analyses found. Upload an image or video above to begin.';
+            recentEmptyState.classList.remove('hidden');
+            recentTable.classList.add('hidden');
+            recentTableBody.innerHTML = '';
+            return;
+        }
+
+        recentEmptyState.classList.add('hidden');
+        recentTable.classList.remove('hidden');
+        recentTableBody.innerHTML = '';
+
+        visibleRecords.forEach(rec => {
+            const tr = document.createElement('tr');
+            const isVid = rec.media_type === 'video';
+            const verdict = String(rec.prediction || (rec.status === 'completed' ? 'Completed' : rec.status || 'Unknown'));
+            let badgeClass = 'badge-nominal';
+            if (verdict.toLowerCase().includes('fake')) badgeClass = 'badge-anomalous';
+            else if (verdict.toLowerCase().includes('inconclusive')) badgeClass = 'badge-neutral';
+
+            tr.innerHTML = `
+                <td style="font-size: 1.1rem;">${isVid ? '🎬' : '🖼️'}</td>
+                <td style="font-weight: 500;">${rec.filename || 'media'}</td>
+                <td style="color: var(--text-muted); font-size: 0.8rem;">${formatDateString(rec.created_at)}</td>
+                <td><span class="badge-status ${badgeClass}">${verdict}</span></td>
+                ${historyActionsMarkup(rec.job_id, 'View', 'view-history-btn')}
+            `;
+            recentTableBody.appendChild(tr);
+        });
+    }
+
     async function loadRecentAnalysesFeed() {
         try {
-            const res = await fetch(`${API_BASE}/api/v1/history?limit=5`);
-            if (!res.ok) return;
-
+            const res = await fetch(`${API_BASE}/api/v1/history?limit=100`);
+            if (!res.ok) throw new Error(`History request failed (${res.status})`);
             const data = await res.json();
-            const records = data.history || [];
-
-            navHistoryCount.textContent = records.length;
-
-            if (records.length === 0) {
-                recentEmptyState.classList.remove('hidden');
-                recentTable.classList.add('hidden');
-            } else {
-                recentEmptyState.classList.add('hidden');
-                recentTable.classList.remove('hidden');
-                recentTableBody.innerHTML = '';
-
-                records.forEach(rec => {
-                    const tr = document.createElement('tr');
-                    const isVid = rec.media_type === 'video';
-                    const verdict = rec.prediction || (rec.status === 'completed' ? 'Completed' : rec.status);
-                    
-                    let badgeClass = 'badge-nominal';
-                    if (verdict.toLowerCase().includes('fake')) badgeClass = 'badge-anomalous';
-                    else if (verdict.toLowerCase().includes('inconclusive')) badgeClass = 'badge-neutral';
-
-                    tr.innerHTML = `
-                        <td style="font-size: 1.1rem;">${isVid ? '🎬' : '🖼️'}</td>
-                        <td style="font-weight: 500;">${rec.filename || 'media'}</td>
-                        <td style="color: var(--text-muted); font-size: 0.8rem;">${formatDateString(rec.created_at)}</td>
-                        <td><span class="badge-status ${badgeClass}">${verdict}</span></td>
-                        <td style="text-align: right;">
-                            <button type="button" class="btn-outline btn-sm view-history-btn" data-job="${rec.job_id}">View</button>
-                        </td>
-                    `;
-                    recentTableBody.appendChild(tr);
-                });
-
-                document.querySelectorAll('.view-history-btn').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        const jobId = e.target.getAttribute('data-job');
-                        if (jobId) fetchAndDisplayResult(jobId);
-                    });
-                });
-            }
+            recentHistoryRecords = uniqueHistoryRecords(data.history);
+            renderRecentAnalysesFeed();
         } catch (err) {
             console.warn('Could not load recent history:', err);
         }
     }
 
+    function appendStatusLine(panel, text) {
+        const line = document.createElement('p');
+        line.textContent = text;
+        panel.appendChild(line);
+    }
+
+    async function loadSystemStatus() {
+        datasetStatusPanel.textContent = 'Loading...';
+        modelStatusPanel.textContent = 'Loading...';
+        try {
+            const [datasetResponse, modelsResponse, trainingResponse] = await Promise.all([
+                fetch(`${API_BASE}/api/v1/status/dataset`),
+                fetch(`${API_BASE}/api/v1/status/models`),
+                fetch(`${API_BASE}/api/v1/status/training`)
+            ]);
+            if (!datasetResponse.ok || !modelsResponse.ok || !trainingResponse.ok) {
+                throw new Error('One or more status endpoints returned an error.');
+            }
+            const [dataset, models, training] = await Promise.all([
+                datasetResponse.json(),
+                modelsResponse.json(),
+                trainingResponse.json()
+            ]);
+
+            datasetStatusPanel.textContent = '';
+            appendStatusLine(datasetStatusPanel, dataset.message);
+            appendStatusLine(datasetStatusPanel, `Authorized source records: ${dataset.authorized_source_count}`);
+            Object.entries(dataset.sample_counts || {}).forEach(([name, count]) => {
+                appendStatusLine(datasetStatusPanel, `${name.replace('_', ' ')}: ${count}/${dataset.expected_per_class}`);
+            });
+            (dataset.sources || []).forEach(source => {
+                appendStatusLine(datasetStatusPanel, `${source.dataset_name} — ${source.license}`);
+            });
+
+            modelStatusPanel.textContent = '';
+            ['spatial', 'temporal'].forEach(name => {
+                const model = models[name];
+                appendStatusLine(modelStatusPanel, `${name}: ${model.present ? 'checkpoint present' : 'checkpoint missing'} (${model.checkpoint})`);
+            });
+            appendStatusLine(modelStatusPanel, 'Checkpoint compatibility is validated during inference, not by this status check.');
+            ['image', 'video'].forEach(name => {
+                const run = training[name];
+                appendStatusLine(
+                    modelStatusPanel,
+                    run.available
+                        ? `${name} evaluation report: ${run.report}`
+                        : `${name} demo training report: not available`
+                );
+            });
+        } catch (error) {
+            datasetStatusPanel.textContent = 'Could not load dataset status.';
+            modelStatusPanel.textContent = 'Could not load model and training status.';
+            console.error('System status request failed:', error);
+        }
+    }
+
+    function renderFullHistoryModal() {
+        const visibleRecords = visibleHistoryRecords(modalHistoryRecords);
+        currentModalVisibleJobIds = visibleRecords.map(record => record.job_id);
+        modalHistoryCountText.textContent = `${visibleRecords.length} visible of ${modalHistoryRecords.length} records`;
+        btnClearHistoryBtn.disabled = visibleRecords.length === 0;
+        btnRestoreHistoryBtn.classList.toggle('hidden', hiddenHistoryIds.size === 0);
+
+        if (visibleRecords.length === 0) {
+            const explanation = hiddenHistoryIds.size > 0
+                ? 'Your analysis records remain stored on the server. Restore hidden history to show them again on this device.'
+                : 'No analysis records are available yet. New analyses will appear here automatically.';
+            modalHistoryTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="history-empty-cell">
+                        <div class="history-empty-state">
+                            <strong>No visible analysis history</strong>
+                            <p>${explanation}</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        modalHistoryTableBody.innerHTML = '';
+        visibleRecords.forEach(rec => {
+            const tr = document.createElement('tr');
+            const isVid = rec.media_type === 'video';
+            const verdict = String(rec.prediction || (rec.status === 'completed' ? 'Completed' : rec.status || 'Unknown'));
+            let badgeClass = 'badge-nominal';
+            if (verdict.toLowerCase().includes('fake')) badgeClass = 'badge-anomalous';
+            else if (verdict.toLowerCase().includes('inconclusive')) badgeClass = 'badge-neutral';
+
+            tr.innerHTML = `
+                <td style="font-size: 1.1rem;">${isVid ? '🎬' : '🖼️'}</td>
+                <td style="font-weight: 500;">${rec.filename || 'media'}</td>
+                <td style="color: var(--text-muted); font-size: 0.8rem;">${formatDateString(rec.created_at)}</td>
+                <td><span class="badge-status ${badgeClass}">${verdict}</span></td>
+                ${historyActionsMarkup(rec.job_id, 'Inspect', 'modal-view-btn')}
+            `;
+            modalHistoryTableBody.appendChild(tr);
+        });
+    }
+
     async function loadFullHistoryModal() {
         try {
-            const res = await fetch(`${API_BASE}/api/v1/history?limit=50`);
-            if (!res.ok) return;
-
+            const res = await fetch(`${API_BASE}/api/v1/history?limit=100`);
+            if (!res.ok) throw new Error(`History request failed (${res.status})`);
             const data = await res.json();
-            const records = data.history || [];
-
-            modalHistoryCountText.textContent = `${records.length} records in local database`;
-
-            if (records.length === 0) {
-                modalHistoryTableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No analysis records found.</td></tr>`;
-            } else {
-                modalHistoryTableBody.innerHTML = '';
-                records.forEach(rec => {
-                    const tr = document.createElement('tr');
-                    const isVid = rec.media_type === 'video';
-                    const verdict = rec.prediction || (rec.status === 'completed' ? 'Completed' : rec.status);
-
-                    let badgeClass = 'badge-nominal';
-                    if (verdict.toLowerCase().includes('fake')) badgeClass = 'badge-anomalous';
-                    else if (verdict.toLowerCase().includes('inconclusive')) badgeClass = 'badge-neutral';
-
-                    tr.innerHTML = `
-                        <td style="font-size: 1.1rem;">${isVid ? '🎬' : '🖼️'}</td>
-                        <td style="font-weight: 500;">${rec.filename || 'media'}</td>
-                        <td style="color: var(--text-muted); font-size: 0.8rem;">${formatDateString(rec.created_at)}</td>
-                        <td><span class="badge-status ${badgeClass}">${verdict}</span></td>
-                        <td style="text-align: right;">
-                            <button type="button" class="btn-primary btn-sm modal-view-btn" data-job="${rec.job_id}">Inspect</button>
-                        </td>
-                    `;
-                    modalHistoryTableBody.appendChild(tr);
-                });
-
-                document.querySelectorAll('.modal-view-btn').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        const jobId = e.target.getAttribute('data-job');
-                        closeModal(historyModal);
-                        if (jobId) fetchAndDisplayResult(jobId);
-                    });
-                });
-            }
+            modalHistoryRecords = uniqueHistoryRecords(data.history);
+            renderFullHistoryModal();
         } catch (err) {
             console.error('History modal error:', err);
         }
     }
 
-    btnClearHistoryBtn.addEventListener('click', async () => {
-        if (!confirm('Are you sure you want to clear your local analysis history?')) return;
-        try {
-            const res = await fetch(`${API_BASE}/api/v1/history`, { method: 'DELETE' });
-            if (res.ok) {
-                showToast('History cleared');
-                loadFullHistoryModal();
-                loadRecentAnalysesFeed();
-            }
-        } catch (err) {
-            console.error('Clear history error:', err);
+    function persistHistoryVisibilityChange(message) {
+        const saved = persistHiddenHistoryIds();
+        renderFullHistoryModal();
+        renderRecentAnalysesFeed();
+        showToast(saved
+            ? message
+            : `${message} This change may not persist after refresh because browser storage is unavailable.`);
+    }
+
+    function hideHistoryRecords(jobIds) {
+        const idsToHide = [...new Set(jobIds.filter(jobId => typeof jobId === 'string' && jobId))];
+        if (idsToHide.length === 0) return;
+        idsToHide.forEach(jobId => hiddenHistoryIds.add(jobId));
+        persistHistoryVisibilityChange('History hidden on this device. Server records are unchanged.');
+        (historyModal.classList.contains('active') ? btnRestoreHistoryBtn : btnRefreshRecent).focus();
+    }
+
+    function restoreHiddenHistory() {
+        if (hiddenHistoryIds.size === 0) {
+            showToast('There is no hidden history to restore.');
+            return;
         }
+        hiddenHistoryIds.clear();
+        persistHistoryVisibilityChange('Hidden history restored on this device.');
+        (modalHistoryTableBody.querySelector('.modal-view-btn') || closeHistoryBtn).focus();
+    }
+
+    function handleHistoryListClick(event) {
+        const target = event.target instanceof Element ? event.target : null;
+        const removeButton = target?.closest('.history-remove-btn');
+        if (removeButton) {
+            const jobId = removeButton.getAttribute('data-job');
+            if (!jobId) return;
+            openHistoryConfirmation({
+                title: 'Remove this record from your history?',
+                message: 'This will hide the record from this device only. The original analysis record and files will remain stored on the server.',
+                confirmLabel: 'Remove from my history',
+                action: () => hideHistoryRecords([jobId])
+            });
+            return;
+        }
+
+        const viewButton = target?.closest('.view-history-btn, .modal-view-btn');
+        if (!viewButton) return;
+        const jobId = viewButton.getAttribute('data-job');
+        if (viewButton.classList.contains('modal-view-btn')) closeModal(historyModal);
+        if (jobId) fetchAndDisplayResult(jobId);
+    }
+
+    recentTableBody.addEventListener('click', handleHistoryListClick);
+    modalHistoryTableBody.addEventListener('click', handleHistoryListClick);
+
+    btnClearHistoryBtn.addEventListener('click', () => {
+        const visibleIds = [...currentModalVisibleJobIds];
+        if (visibleIds.length === 0) return;
+        openHistoryConfirmation({
+            title: 'Clear history on this device?',
+            message: 'Clear your analysis history from this device?\n\nThis will hide your previous analysis records from this application’s history view on this device. Your original records will remain stored on the server.',
+            confirmLabel: 'Clear History',
+            action: () => hideHistoryRecords(visibleIds)
+        });
     });
+
+    btnRestoreHistoryBtn.addEventListener('click', restoreHiddenHistory);
 
     btnRefreshRecent.addEventListener('click', () => {
         loadRecentAnalysesFeed();
         showToast('Recent analyses refreshed');
     });
+    btnRefreshSystemStatus.addEventListener('click', loadSystemStatus);
 
     function formatDateString(dateStr) {
         if (!dateStr) return 'Just now';
@@ -933,5 +1263,6 @@
 
     // Initial feed fetch on page load
     loadRecentAnalysesFeed();
+    loadSystemStatus();
 
 })();

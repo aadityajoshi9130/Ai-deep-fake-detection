@@ -28,15 +28,7 @@ class FrequencyDetector:
     def analyze_crop(self, face_or_frame: np.ndarray, full_frame: Optional[np.ndarray] = None) -> FrequencyResult:
         """Run frequency analysis on an aligned RGB face crop and optional full image."""
         if face_or_frame is None or face_or_frame.size == 0:
-            return FrequencyResult(
-                frequency_score=0.50,
-                high_freq_ratio=0.20,
-                grid_artifact_score=0.10,
-                spectral_slope=-1.5,
-                radial_profile=[],
-                magnitude_spectrum=np.zeros((128, 128), dtype=np.uint8),
-                verdict="Indeterminate",
-            )
+            raise ValueError("Frequency inference requires a non-empty RGB image.")
 
         # Standardize size for consistent spectral resolution
         target_size = (256, 256)

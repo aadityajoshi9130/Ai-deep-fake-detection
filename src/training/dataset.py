@@ -44,26 +44,24 @@ class DeepfakeDataset(Dataset):
         rel_path = str(row["filepath"])
         full_path = self.image_dir / rel_path if not os.path.isabs(rel_path) else Path(rel_path)
 
-        # Robust image loading
         img_bgr = cv2.imread(str(full_path))
         if img_bgr is None:
-            # Return zero tensor if file is missing/unreadable (logged in audit)
-            img_rgb = np.zeros((self.target_size[0], self.target_size[1], 3), dtype=np.uint8)
-        else:
-            img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+            raise ValueError(f"Dataset image is missing or unreadable: {full_path}")
+        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
         # Resize to standardized target size
         if img_rgb.shape[:2] != self.target_size:
             img_rgb = cv2.resize(img_rgb, self.target_size, interpolation=cv2.INTER_AREA)
 
-        # Normalize to float tensor (3, H, W) with ImageNet mean/std
+        # Convert to float tensor (3, H, W) before photometric augmentation.
         tensor = torch.from_numpy(img_rgb).permute(2, 0, 1).float() / 255.0
+        if self.transform is not None:
+            tensor = self.transform(tensor)
+
+        # Normalize to ImageNet mean/std after augmentation.
         mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
         std = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
         tensor = (tensor - mean) / std
-
-        if self.transform is not None:
-            tensor = self.transform(tensor)
 
         # Target label (0 = Authentic, 1 = Non-Authentic / Fake)
         label_raw = row["label"]

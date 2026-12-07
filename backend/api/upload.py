@@ -1,12 +1,15 @@
 """Upload endpoint for media ingestion, validation, and background job dispatch."""
 
+import hashlib
+import json
 import os
 import shutil
 import threading
 import uuid
 import logging
-from typing import Optional
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from PIL import Image
 from backend.config import settings
 from backend.schemas.analysis import MediaUploadResponse, JobStatus
 from backend.job_store import job_store
@@ -16,27 +19,69 @@ from preprocessing.image import ImagePreprocessor
 from preprocessing.video import VideoPreprocessor
 
 logger = logging.getLogger("deepguard.upload")
+logger.setLevel(logging.INFO)
 router = APIRouter()
 
 image_service = ImageAnalysisService()
 video_service = VideoAnalysisService()
 
 
-def process_media_background(job_id: str, file_path: str, media_type: str, original_filename: str):
+def _image_file_diagnostics(
+    file_path: str,
+    original_filename: str,
+    request_id: str,
+) -> Dict[str, Any]:
+    digest = hashlib.sha256()
+    with open(file_path, "rb") as image_file:
+        for chunk in iter(lambda: image_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+
+    with Image.open(file_path) as image:
+        width, height = image.size
+        image_format = image.format
+
+    extension = os.path.splitext(original_filename)[1].lower()[:16]
+    return {
+        "request_id": request_id,
+        "filename": f"<redacted>{extension}",
+        "file_size_bytes": os.path.getsize(file_path),
+        "file_sha256": digest.hexdigest(),
+        "image_width": width,
+        "image_height": height,
+        "image_format": image_format,
+    }
+
+
+def process_media_background(
+    job_id: str,
+    file_path: str,
+    media_type: str,
+    original_filename: str,
+    request_id: Optional[str] = None,
+):
     """Background task to run forensic inference pipelines with real progress callbacks."""
     try:
+        request_id = request_id or uuid.uuid4().hex
+
         def on_progress(pct: int, msg: str):
             job_store.update_progress(job_id, pct, msg)
 
         on_progress(10, "Validating file integrity...")
 
         if media_type == "image":
+            diagnostic_context = _image_file_diagnostics(
+                file_path,
+                original_filename,
+                request_id,
+            )
+            logger.info("image_upload_diagnostics=%s", json.dumps(diagnostic_context, sort_keys=True))
             image_rgb = ImagePreprocessor.load_image_rgb(file_path)
             res = image_service.analyze_image(
                 image_rgb,
                 job_id=job_id,
                 media_name=original_filename,
                 progress_callback=on_progress,
+                diagnostic_context=diagnostic_context,
             )
             job_store.complete_job(job_id, res)
         else:
@@ -87,6 +132,7 @@ async def upload_media(file: UploadFile = File(...)):
 
     # 2. Generate safe UUID filename
     job_id = str(uuid.uuid4())[:8]
+    request_id = uuid.uuid4().hex
     safe_disk_filename = f"{job_id}_{filename}"
     saved_path = os.path.join(str(settings.UPLOAD_DIR), safe_disk_filename)
 
@@ -148,7 +194,7 @@ async def upload_media(file: UploadFile = File(...)):
     # 7. Dispatch background worker thread
     worker = threading.Thread(
         target=process_media_background,
-        args=(job_id, saved_path, media_type, filename),
+        args=(job_id, saved_path, media_type, filename, request_id),
         daemon=True,
     )
     worker.start()
@@ -191,6 +237,7 @@ async def run_preset_sample(sample_type: str):
 
     file_size = os.path.getsize(path) if os.path.exists(path) else 0
     job_id = str(uuid.uuid4())[:8]
+    request_id = uuid.uuid4().hex
     job_store.create_job(
         job_id=job_id,
         media_type=media_type,
@@ -200,7 +247,7 @@ async def run_preset_sample(sample_type: str):
 
     worker = threading.Thread(
         target=process_media_background,
-        args=(job_id, path, media_type, filename),
+        args=(job_id, path, media_type, filename, request_id),
         daemon=True,
     )
     worker.start()

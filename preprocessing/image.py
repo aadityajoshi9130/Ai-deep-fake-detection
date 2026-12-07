@@ -79,10 +79,7 @@ class ImagePreprocessor:
 
     @staticmethod
     def create_perturbed_versions(image_rgb: np.ndarray) -> dict:
-        """Generate resized and compressed versions for stability analysis.
-        
-        Returns dict with 'resized' and 'compressed' versions.
-        """
+        """Generate controlled resize, JPEG-compression, and brightness variants."""
         h, w = image_rgb.shape[:2]
 
         # 1. Resized (simulate downscale to 60% and upscale back)
@@ -96,9 +93,11 @@ class ImagePreprocessor:
         _, encimg = cv2.imencode(".jpg", img_bgr, encode_param)
         decimg = cv2.imdecode(encimg, cv2.IMREAD_COLOR)
         compressed = cv2.cvtColor(decimg, cv2.COLOR_BGR2RGB)
+        brightness_adjusted = cv2.convertScaleAbs(image_rgb, alpha=1.10, beta=10)
 
         return {
             "original": image_rgb,
             "resized": resized,
             "compressed": compressed,
+            "brightness_adjusted": brightness_adjusted,
         }
